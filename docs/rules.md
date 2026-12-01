@@ -1,0 +1,141 @@
+# Tournament rules (agreed with the user)
+
+The behaviour spec for this engine. Each section was agreed with the user one at a time (2026-11-21 to 2026-11-24) in On Roll, where it lived as `reports/2026-11-21-tournament-rules-pseudocode.md`; it moved here with the engine. Don't change a rule without the user's say-so.
+
+## Where each section stands (2026-12-01)
+
+| § | Rule | Built in | Notes |
+|---|------|----------|-------|
+| 1 | Shape: state / dumb chart / moves / results | On Roll #426 (chart), #427 | The chart's drawing stays in each app; this package gives it `chartLayout` and the move lists. |
+| 2–3 | Newcomers and the move rule | #427, #428 | `moveRules.ts` (`movableSpots`, `targetsFor`), `entryArrow` / `isNewcomerSpot` in the engine. A move swaps entry arrows only. |
+| 4 | Undo only the last result for both players | #429 | `canUndoVanillaResult` (now a wrapper over `vanillaMatchActions`). |
+| 5 | The fork bug | #427 | History. Fork-invariant property test in `doubleElimination.engine.test.ts`. |
+| 6 | Byes are a tag | partly | The engine still builds bye boxes internally (status `"bye"`), but moves follow them back (`entryArrow`) so they never rewire the losers chain. Removing bye boxes entirely is not done; check with the user before doing it. |
+| 7 | Past moves | n/a | No compatibility work for old tournaments. |
+| 8 | Locked matches | #430 | `vanillaMatchActions`: open / undo / locked (+ `blockedBy`). |
+| later | "Not played is a draw" | #431 | The user decided: no Not played button; the one-loss semi can be drawn (`recordVanillaDrop(..., true)`). End still marks open matches skipped. |
+
+Card numbers are On Roll's tracker (`bymeisam/backgammon-tracker`). File paths below that start with `lib/tournament/` now live in `src/` here.
+
+---
+
+## 1. Shape (agreed)
+
+Four separate pieces:
+
+```
+STATE    the bracket graph (each box: 2 seats, winnerTo, loserTo) + results, moves, drops in seq order
+CHART    completely dumb: draws the boxes, connectors, names and lists it is given
+         (moved marks, standings, finished, movable, targets) and reports taps.
+         No tournament logic inside it.
+MOVES    movable(state) -> spots; targets(state, from) -> spots; place(state, from, to) -> state
+RESULTS  recordResult(state, box, winner) -> state  (fixed routes; a second loss means out)
+```
+
+The move UI is today's Edit on the chart, fed two lists. The page works out `movable` (when Edit is tapped) and `targets` (once a person is selected), and passes both to the chart as props. The chart only frames what it's given and reports taps; it has no move logic of its own.
+
+## 2. Newcomers (agreed)
+
+```
+newcomer(player, bracket) = no result in that bracket   (a bye is not a result)
+
+newcomerSpot(seat) =
+  winners: fed by the draw (round 1), or by a bye box passing a drawn player on
+  losers:  fed by a drop-down arrow (a winners match's loser),
+           or by a losers bye box passing a drop-down player on
+  never:   a seat fed by the winner of a real match in the same bracket
+```
+
+A newcomer always sits in a newcomer spot, and a newcomer spot is either empty or held by a newcomer.
+
+## 3. Move rule (agreed, simpler than today's `lib/tournament/moveRules.ts`)
+
+```
+movable(spot) = newcomer spot, holds a player, its box has no result
+                (no column limit on picking)
+
+targets(from) = newcomer spots in the same bracket, box has no result,
+                not a bye seat, not `from`
+                losers only: box in the first two open columns
+  taken spot -> swap the two players
+  empty spot -> move in; the drop-down arrow that fed it now points at the spot they left
+```
+
+What follows from it:
+- Winners moves are swaps only. An empty winners seat waits for a real match's winner, so it is never a newcomer spot. For example, moving W1-1's player into the empty W2-1 seat that waits for W1-2's winner isn't allowed. A drawn player is swapped with a bye advancer instead.
+- The only arrows a move can rewire are drop-down arrows (winners loser → losers seat). The winners tree and the losers chain never change, so the fork stays a fork.
+- Changes from today: (a) no empty-seat targets in winners; (b) in losers, no empty seats waiting for a losers-match winner; (c) the column limit now applies only to targets, not to picking.
+
+## 4. Undo (agreed)
+
+A move changes the arrows, not the people. A move is stored as "this drop-down arrow now points at that seat" and it outlives the person.
+
+```
+example: W1-3's loser (Ali) dropped to L1-2 seat 0; W1-4's loser (Bob) to L1-1 seat 1
+swap Ali and Bob   -> W1-3 loser -> L1-1 seat 1,  W1-4 loser -> L1-2 seat 0
+undo W1-3's result -> Ali leaves losers, L1-1 seat 1 is empty again
+re-enter W1-3      -> the new loser (Ali or the other player) goes to L1-1 seat 1,
+                      Ali's place after the swap; Bob is untouched
+```
+
+So undoing a result never undoes a move. The new loser follows the same path the moved player had.
+
+### Which results can be undone (agreed)
+
+```
+canUndo(match) = neither of its two players has a recorded result (a winner marked)
+                 in a later match, in either bracket
+```
+
+The app only knows a match was played once a winner is marked. Sitting in a match with no result, even one being played or disputed right now, counts as free.
+
+Example: A beat B; then B beat C. A–B can't be undone until B–C is undone. The same holds for the winner: if A–D has a winner marked, A–D comes first. If A–D has no result yet, A–B can be undone. Nothing is ever cleared automatically; you undo backwards, one match at a time. A move is not a result, so it never blocks an undo (section 4).
+
+## 5. The fork bug, found (2026-11-21)
+
+Live tournament 17 "Vba" on Oracle (21 players). Hand-traced by the investigator from the stored rows, not yet run:
+- seq 10 swapped two drop-down arrows: fine.
+- seq 16 moved a player who reached L3-4 s1 through the hidden bye box L2-8. The swap rewired `L2-8:winner`, a losers-chain arrow.
+- seq 18 swapped L3-4 s1 with L3-1 s0, a seat waiting for L2-1's winner. It rewired `L2-1:winner`.
+- Cause: the move swap in `recalculate` (`lib/tournament/doubleElimination.engine.ts:280-291`) swaps whatever arrow feeds each seat, whatever its `take`.
+
+The user doesn't want tournament 17 repaired on its own. The rebuild should fix it.
+
+## 6. Byes are a tag (user, 2026-11-21)
+
+A bye has no effect in the engines. It is only a tag for display. There is no bye box that passes a player on. The arrow goes straight to the seat the player lands in (e.g. `W2-7:loser -> L3-4 s1`, tagged "bye"). Today's engine is different: it builds bye boxes (status `bye`, a `"bye"` slot) that route players on, and that is how seq 16 went wrong.
+
+So section 2 gets simpler: the "or by a bye box passing a drawn / drop-down player on" lines go, because the arrow itself feeds the seat.
+
+## 7. Past moves (user, 2026-11-21)
+
+The past is past. No compatibility work for old tournaments: a saved move the new rule forbids is not applied, and the app just tells the user which moves those are. The user's real checks are upcoming tournaments, not tournament 17.
+
+## 8. Locked matches (user, 2026-11-24)
+
+One rule for every action on a match, replacing the per-action "clear later results" paths.
+
+```
+locked(match) = either of its two players has a result in a later match
+                (a "result" here = a winner marked, a draw, or Not played)
+
+open match            -> enter the winner; Not played / draw where that match allows it
+last finished match   -> undo only (free only when it's the last for BOTH players)
+locked match          -> nothing; the sheet is read-only with "Undo X first."
+```
+
+Example on one path: 1 and 3 have results, 5 is open. 1 is locked (its player went on to 3), 3 can be undone, 5 gets the normal options. Once 5 has a result, 3 locks. If 3's other player already has a result in 6, 3 is locked even while 5 is open.
+
+What follows from it (user, 2026-11-24):
+- **No change winner.** Fixing a result is undo, then tap the right winner.
+- **No Undo move.** Putting a player back is another move, through the move rule (§ 3).
+- **Not played / draw** count as a result: locked the same way; when free, the option is restore.
+- **End** marks the open matches Not played and never clears a result (a post-replay check refuses rather than clears).
+- **Reopen** after a last-result finish: "undo the last result" instead of "change it".
+- Nothing ever clears later results automatically.
+- **Not now, maybe later (user, 2026-11-24):** fixing a score or the lucky-loser match length on a saved result (same winner). With change winner gone, a score typo on a locked match can't be fixed. Not urgent.
+
+## Still open
+
+- Lab repro of the bug for the before shots: 19–21 players, play W1-14 and W2-7, move L3-4 s1 into L2-1 s1.
+- Results engine and chart: confirm that nothing changes beyond the split above.
