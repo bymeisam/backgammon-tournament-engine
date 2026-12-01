@@ -8,21 +8,44 @@
     "type": "git",
     "url": "git+https://github.com/bymeisam/backgammon-tournament-engine.git"
   },
-  "keywords": ["backgammon", "tournament", "double-elimination", "bracket"],
+  "homepage": "https://github.com/bymeisam/backgammon-tournament-engine#readme",
+  "bugs": {
+    "url": "https://github.com/bymeisam/backgammon-tournament-engine/issues"
+  },
+  "keywords": [
+    "backgammon",
+    "tournament",
+    "double-elimination",
+    "bracket"
+  ],
   "type": "module",
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./view": {
-      "import": { "types": "./dist/view.d.ts", "default": "./dist/view.js" },
-      "require": { "types": "./dist/view.d.cts", "default": "./dist/view.cjs" }
+      "import": {
+        "types": "./dist/view.d.ts",
+        "default": "./dist/view.js"
+      },
+      "require": {
+        "types": "./dist/view.d.cts",
+        "default": "./dist/view.cjs"
+      }
     }
   },
   "scripts": {
@@ -36,5 +59,10 @@
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }
