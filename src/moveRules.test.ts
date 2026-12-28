@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVanillaDoubleElimination, isNewcomerSpot, recordVanillaMove, recordVanillaResult, vanillaMoveAllowed, type VanillaMatch, type VanillaSide, type VanillaState } from "./doubleElimination.engine";
+import { buildVanillaDoubleElimination, canUndoVanillaResult, clearVanillaResult, isNewcomerSpot, replayVanilla, recordVanillaMove, recordVanillaResult, vanillaMoveAllowed, type VanillaMatch, type VanillaSide, type VanillaState } from "./doubleElimination.engine";
 import { canMoveTo, canPickForMove, losersWindow, movableSpots, targetsFor, type MoveSlot } from "./moveRules";
 
 const SIZES = [7, 8, 10, 13, 16];
@@ -54,28 +54,27 @@ describe("moveRules: losers (#424)", () => {
     }
   });
 
-  it("the window is the first two drawn columns still open: 10 players have no drawn first losers column after round one", () => {
+  it("losersWindow (deprecated, no longer used by the move rule) still reports the first two drawn columns still open", () => {
     expect(losersWindow(afterRoundOne(8))).toEqual([1, 2]);
     expect(losersWindow(afterRoundOne(13))).toEqual([1, 2]);
     expect(losersWindow(afterRoundOne(10))).toEqual([2, 3]);
   });
 
-  it.each([8, 16])("the window slides once column 1 is played (%i players): column 1 is no longer a target, column 2 newcomers still swap", (n) => {
+  it.each([8, 16])("no column limit (%i players): column 2 newcomers target column 1 and later drop-down seats; a played column and losers-winner seats never", (n) => {
     let state = afterRoundOne(n);
     state = playRound(state, "winners", 2);
-    expect(losersWindow(state)).toEqual([1, 2]);
     const dropIn = places(state).find((place) => matchOf(state, place.matchId).bracket === "losers" && matchOf(state, place.matchId).round === 2 && typeof occupant(state, place) === "number")!;
-    // Before column 1 is played, column 3 is outside the window (and its seats wait for losers-match winners anyway).
+    // Column 3 seats wait for losers-match winners: never targets.
     for (const to of places(state).filter((place) => matchOf(state, place.matchId).bracket === "losers" && matchOf(state, place.matchId).round === 3)) expect(canMoveTo(state, dropIn, to)).toBe(false);
     expect(targetsFor(state, dropIn).some((to) => matchOf(state, to.matchId).round === 1)).toBe(true);
+    // Column 4's seat waiting for a winners round-three loser is a target now (the old window stopped at column 2).
+    expect(targetsFor(state, dropIn).some((to) => matchOf(state, to.matchId).round === 4)).toBe(true);
 
     state = playRound(state, "losers", 1);
-    expect(losersWindow(state)).toEqual([2, 3]);
     const newcomers = movableSpots(state).filter((place) => matchOf(state, place.matchId).bracket === "losers" && matchOf(state, place.matchId).round === 2);
     expect(newcomers.length).toBe(state.matches.filter((m) => m.bracket === "winners" && m.round === 2).length);
     for (const from of newcomers) {
       expect(targetsFor(state, from).length).toBeGreaterThan(0);
-      for (const to of targetsFor(state, from)) expect([2, 3]).toContain(matchOf(state, to.matchId).round);
       for (const to of places(state).filter((place) => matchOf(state, place.matchId).bracket === "losers" && matchOf(state, place.matchId).round === 1)) expect(canMoveTo(state, from, to)).toBe(false);
     }
   });
@@ -248,18 +247,19 @@ describe("moveRules: the #427 rule", () => {
     expect(occupant(moved, spot("L1-1", 0))).toBe(matchOf(moved, "W2-2").slots[1]);
   });
 
-  it("losers: a newcomer far beyond the window can be picked, but only targets the first two open columns", () => {
+  it("losers: a newcomer far ahead can be picked and targets open newcomer spots in any column, near or far", () => {
     let state = afterRoundOne(16);
     state = playRound(state, "winners", 2);
     state = playRound(state, "winners", 3);
-    expect(losersWindow(state)).toEqual([1, 2]);
     const far = movableSpots(state).filter((place) => matchOf(state, place.matchId).bracket === "losers" && matchOf(state, place.matchId).round === 4);
-    expect(far.length).toBeGreaterThan(0);
+    expect(far.length).toBeGreaterThan(1);
     for (const from of far) {
       expect(canPickForMove(state, from.matchId, from.side)).toBe(true);
-      const targets = targetsFor(state, from);
-      expect(targets.length).toBeGreaterThan(0);
-      for (const to of targets) expect([1, 2]).toContain(matchOf(state, to.matchId).round);
+      const rounds = new Set(targetsFor(state, from).map((to) => matchOf(state, to.matchId).round));
+      expect(rounds.has(1)).toBe(true);
+      expect(rounds.has(4)).toBe(true);
+      expect(rounds.has(6)).toBe(true);
+      for (const to of targetsFor(state, from)) expect(isNewcomerSpot(state, to.matchId, to.side)).toBe(true);
     }
   });
 
@@ -284,5 +284,71 @@ describe("moveRules: the #427 rule", () => {
     expect(canPickForMove(state, "L2-1", 1)).toBe(false); // empty
     expect(targetsFor(state, spot("L2-1", 1))).toEqual([]);
     expect(targetsFor(state, spot("W2-1", 0))).toEqual([]); // a round-one winner
+  });
+});
+
+describe("moveRules: the 2026-12-14 club night (no losers column limit, 0.2.0)", () => {
+  // 25 players, indices only. One slow L4 match (L4-3) kept the old two-column
+  // window at [4, 5], so the player who had just dropped to L6-1 seat 1 could
+  // not move into the empty L6-2 seat 1 (waiting for W4-1's loser).
+  const SEED_ORDER = [3, 22, 9, 1, 21, 13, 5, 6, 15, 4, 14, 20, 16, 18, 0, 2, 11, 7, 10, 24, 19, 8, 17, 23, 12];
+  type Event = [number, string, VanillaSide] | [number, string, VanillaSide, string, VanillaSide];
+  const EVENTS: Event[] = [
+    [1, "W1-5", 0, "W1-1", 0], [2, "W1-5", 0, "W1-2", 1], [3, "W1-12", 0, "W1-3", 0], [4, "W1-11", 0, "W1-3", 1], [5, "W1-12", 0, "W1-4", 0], [6, "W1-10", 1, "W1-4", 1], [7, "W1-13", 0, "W1-6", 0], [8, "W1-14", 1, "W1-6", 1], [9, "W1-11", 0, "W1-8", 0], [10, "W1-15", 0, "W1-8", 1], [11, "W1-12", 0, "W1-10", 0], [12, "W1-13", 0, "W1-10", 1], [13, "W1-14", 0, "W1-12", 0], [14, "W1-15", 0, "W1-12", 1], [15, "W1-7", 0, "W1-14", 0], [16, "W1-9", 0, "W1-14", 1], [17, "W1-13", 0, "W1-16", 0], [18, "W1-9", 0, "W1-16", 1], [19, "W1-9", 0, "W1-5", 0], [20, "W1-9", 0, "W1-7", 0], [21, "W1-13", 0, "W1-9", 0], [22, "W1-15", 0, "W1-11", 0], [23, "W1-15", 0, "W1-13", 0],
+    [24, "W1-6", 0], [25, "W1-8", 1], [26, "W1-4", 1], [27, "W1-10", 0], [28, "W1-12", 0], [29, "W1-14", 1], [30, "W1-3", 1], [31, "W1-2", 1], [32, "W1-16", 0], [33, "W2-6", 1], [34, "W2-1", 0], [35, "W2-3", 1], [36, "W2-4", 0], [37, "W2-5", 1], [38, "W2-7", 0], [39, "W2-2", 1], [40, "W2-8", 1], [41, "W3-4", 0], [42, "W3-3", 0], [43, "W3-2", 0], [44, "W3-1", 1],
+    [45, "L2-4", 0, "L1-2", 0], [46, "L2-3", 0, "L1-2", 1], [47, "L2-4", 0, "L2-2", 1], [48, "L2-6", 0, "L2-1", 0], [49, "L2-5", 0, "L2-1", 1], [50, "L2-7", 0, "L2-3", 1], [51, "L2-8", 0, "L2-4", 0], [52, "L2-4", 1, "L2-6", 0], [53, "L2-7", 0, "L2-5", 0], [54, "L2-8", 0, "L2-5", 1], [55, "L2-8", 0, "L2-6", 1], [56, "L2-8", 1, "L2-7", 0], [57, "L2-8", 0, "L2-7", 1],
+    [58, "L1-2", 0], [59, "L2-2", 0], [60, "L2-1", 1], [61, "L3-1", 1], [62, "L4-1", 0], [63, "L2-3", 0], [64, "L2-4", 0], [65, "L2-5", 1], [66, "L2-6", 1], [67, "L2-7", 0], [68, "L2-8", 0], [69, "L3-4", 0], [70, "L3-2", 1],
+    [71, "L4-2", 1, "L4-4", 1], [72, "L4-4", 1, "L4-3", 1],
+    [73, "L3-3", 0], [74, "L4-2", 0], [75, "L4-4", 1], [76, "W4-2", 0],
+  ];
+  const FROM = { matchId: "L6-1", side: 1 } as const;
+  const TO = { matchId: "L6-2", side: 1 } as const;
+
+  function afterSeq76(): VanillaState {
+    let state: VanillaState = { ...buildVanillaDoubleElimination(SEED_ORDER), luckyLoserPick: [10, 2] };
+    for (const event of EVENTS) {
+      state = event.length === 5 ? recordVanillaMove(state, event[1], event[2], event[3], event[4]) : recordVanillaResult(state, event[1], event[2]);
+      expect(Math.max(...state.results.map((r) => r.seq), ...(state.moves ?? []).map((m) => m.seq)), `seq ${event[0]}`).toBe(event[0]);
+    }
+    return state;
+  }
+
+  it("after seq 76, the player at L6-1 seat 1 can move into the empty L6-2 seat 1 while L4-3 is still unplayed", () => {
+    const state = afterSeq76();
+    expect(occupant(state, FROM)).toBe(20);
+    expect(occupant(state, TO)).toBeNull();
+    expect(matchOf(state, "L4-3").status).toBe("ready");
+    expect(losersWindow(state)).toEqual([4, 5]);
+    expect(targetsFor(state, FROM)).toContainEqual(TO);
+    expect(canMoveTo(state, FROM, TO)).toBe(true);
+    expect(vanillaMoveAllowed(state, FROM.matchId, FROM.side, TO.matchId, TO.side)).toBe(true);
+
+    const moved = recordVanillaMove(state, FROM.matchId, FROM.side, TO.matchId, TO.side);
+    expect(occupant(moved, TO)).toBe(20);
+    expect(occupant(moved, FROM)).toBeNull();
+    // The arrows swapped: W4-2's loser now lands in L6-2 seat 1, W4-1's in L6-1 seat 1.
+    expect(moved.sources.find((source) => source.sourceMatchId === "W4-2" && source.take === "loser")).toMatchObject(TO);
+    expect(moved.sources.find((source) => source.sourceMatchId === "W4-1" && source.take === "loser")).toMatchObject(FROM);
+
+    // A saved far move replays the same.
+    const replayed = replayVanilla(SEED_ORDER, moved.results, moved.moves, false, false, false, true, false, [10, 2]);
+    expect(replayed.moves).toHaveLength(moved.moves.length);
+    expect(replayed.matches).toEqual(moved.matches);
+  });
+
+  it("undo after the far move (rules § 4): the moved player's result undoes, and the re-entered loser follows the moved path", () => {
+    const moved = recordVanillaMove(afterSeq76(), FROM.matchId, FROM.side, TO.matchId, TO.side);
+    expect(canUndoVanillaResult(moved, "W4-2")).toEqual({ ok: true });
+    const undone = clearVanillaResult(moved, "W4-2");
+    expect(occupant(undone, TO)).toBeNull();
+    expect(occupant(undone, FROM)).toBeNull();
+    // Re-enter W4-2 the other way: its new loser goes to L6-2 seat 1, where 20 went.
+    const reentered = recordVanillaResult(undone, "W4-2", 1);
+    const newLoser = matchOf(reentered, "W4-2").slots[0];
+    expect(newLoser).not.toBe(20);
+    expect(occupant(reentered, TO)).toBe(newLoser);
+    // W4-1's loser still lands in L6-1 seat 1.
+    const both = recordVanillaResult(reentered, "W4-1", 0);
+    expect(occupant(both, FROM)).toBe(matchOf(both, "W4-1").slots[1]);
   });
 });

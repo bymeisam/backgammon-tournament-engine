@@ -1,6 +1,6 @@
 {
   "name": "@bymeisam/backgammon-tournament-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-free TypeScript engine for backgammon club tournaments: double elimination, results, seeding and bracket view helpers.",
   "license": "MIT",
   "author": "Meisam Ahmadi",

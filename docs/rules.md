@@ -7,7 +7,7 @@ The behaviour spec for this engine. Each section was agreed with the user one at
 | § | Rule | Built in | Notes |
 |---|------|----------|-------|
 | 1 | Shape: state / dumb chart / moves / results | On Roll #426 (chart), #427 | The chart's drawing stays in each app; this package gives it `chartLayout` and the move lists. |
-| 2–3 | Newcomers and the move rule | #427, #428 | `moveRules.ts` (`movableSpots`, `targetsFor`), `entryArrow` / `isNewcomerSpot` in the engine. A move swaps entry arrows only. |
+| 2–3 | Newcomers and the move rule | #427, #428 | `moveRules.ts` (`movableSpots`, `targetsFor`), `entryArrow` / `isNewcomerSpot` in the engine. A move swaps entry arrows only. No losers column limit since 0.2.0. |
 | 4 | Undo only the last result for both players | #429 | `canUndoVanillaResult` (now a wrapper over `vanillaMatchActions`). |
 | 5 | The fork bug | #427 | History. Fork-invariant property test in `doubleElimination.engine.test.ts`. |
 | 6 | Byes are a tag | partly | The engine still builds bye boxes internally (status `"bye"`), but moves follow them back (`entryArrow`) so they never rewire the losers chain. Removing bye boxes entirely is not done; check with the user before doing it. |
@@ -56,7 +56,7 @@ movable(spot) = newcomer spot, holds a player, its box has no result
 
 targets(from) = newcomer spots in the same bracket, box has no result,
                 not a bye seat, not `from`
-                losers only: box in the first two open columns
+                (no column limit on targets either; see below)
   taken spot -> swap the two players
   empty spot -> move in; the drop-down arrow that fed it now points at the spot they left
 ```
@@ -65,6 +65,7 @@ What follows from it:
 - Winners moves are swaps only. An empty winners seat waits for a real match's winner, so it is never a newcomer spot. For example, moving W1-1's player into the empty W2-1 seat that waits for W1-2's winner isn't allowed. A drawn player is swapped with a bye advancer instead.
 - The only arrows a move can rewire are drop-down arrows (winners loser → losers seat). The winners tree and the losers chain never change, so the fork stays a fork.
 - Changes from today: (a) no empty-seat targets in winners; (b) in losers, no empty seats waiting for a losers-match winner; (c) the column limit now applies only to targets, not to picking.
+- **No losers column limit (user, 2026-12-15; built in 0.2.0).** Targets used to be limited to the first two losers columns with an unplayed match. On the 2026-12-14 club night one slow L4 match stopped the director moving a player from L6-1 into the empty L6-2 seat. The limit is gone: any losers newcomer spot is a target, in any column. Rule (b) stays. Known trade-off, accepted "for now": a round-one loser can be swapped into a seat for a later round's loser, skipping losers matches; keeping such moves fair is the director's call.
 
 ## 4. Undo (agreed)
 

@@ -449,7 +449,7 @@ export function visibleSeat(matches: VanillaMatch[], sources: VanillaSource[], m
  * bracket (winners or losers) with different entry arrows, and neither visible box has a result.
  * A seat in a hidden bye box counts as the visible seat it feeds, so a result
  * there blocks it. Returns the two entry arrows, or null when the move doesn't
- * apply. It skips the window and holding-a-player checks on purpose, so a
+ * apply. It skips the holding-a-player check on purpose, so a
  * move survives undoing the result that fed it.
  */
 function moveEntries(matches: VanillaMatch[], sources: VanillaSource[], hasResult: (matchId: string) => boolean, matchAId: string, sideA: VanillaSide, matchBId: string, sideB: VanillaSide): [EntryArrow, EntryArrow] | null {

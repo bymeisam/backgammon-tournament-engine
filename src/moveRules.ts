@@ -5,7 +5,7 @@ import { isNewcomerSpot, vanillaMoveAllowed, visibleSeat, type VanillaMatch, typ
  * move (the chart's Edit draw, losers Edit and Move player targets, planMove,
  * and the server's movePlayers / movePlayersBatch) asks these. Saved moves
  * replay through the engine's own check (vanillaMoveAllowed), which skips the
- * window and holding-a-player checks.
+ * holding-a-player check.
  *
  * A newcomer spot is a seat with an entry arrow (the engine's entryArrow): a
  * winners seat fed by the draw (round one, or round two through a bye), or a
@@ -20,8 +20,9 @@ import { isNewcomerSpot, vanillaMoveAllowed, visibleSeat, type VanillaMatch, typ
  *
  * targets: visible newcomer spots in the same bracket, in a box with no
  * result, not a bye seat and not in the picked seat's own box (a swap inside
- * one box only flips its sides; the engine refuses it too). Losers only: the box is in
- * the first two open columns (losersWindow). Taken spots are swaps; an empty
+ * one box only flips its sides; the engine refuses it too). No column limit in
+ * either bracket (the losers two-column window went in 0.2.0: one slow match
+ * blocked moves further on). Taken spots are swaps; an empty
  * losers spot (its drop-down unplayed) swaps the two drop-down arrows. In
  * winners an empty newcomer spot can't exist, so winners targets are swaps.
  *
@@ -35,7 +36,11 @@ const SIDES = [0, 1] as const;
 const hasResult = (state: VanillaState, matchId: string): boolean => state.results.some((result) => result.matchId === matchId);
 const sameSlot = (a: MoveSlot, b: MoveSlot): boolean => a.matchId === b.matchId && a.side === b.side;
 
-/** The losers rounds in the move window: the first two drawn columns that still have an unplayed match. */
+/**
+ * The first two drawn losers columns that still have an unplayed match.
+ * @deprecated No longer used by the move rule (0.2.0: losers targets have no
+ * column limit). Kept so callers don't break; it will be removed later.
+ */
 export function losersWindow(state: VanillaState): number[] {
   const drawn = state.matches.filter((match) => match.bracket === "losers" && !match.slots.includes("bye"));
   const rounds = [...new Set(drawn.map((match) => match.round))].sort((a, b) => a - b);
@@ -63,8 +68,7 @@ export function targetsFor(state: VanillaState, from: MoveSlot): MoveSlot[] {
   const seat = visible(state, from);
   const source = seat && state.matches.find((match) => match.id === seat.matchId);
   if (!seat || !source || !movableSpots(state).some((spot) => sameSlot(spot, seat))) return [];
-  const window = source.bracket === "losers" ? losersWindow(state) : null;
-  return state.matches.filter((match) => match.bracket === source.bracket && match.id !== seat.matchId && openVisibleBox(state, match) && (!window || window.includes(match.round))).flatMap((match) =>
+  return state.matches.filter((match) => match.bracket === source.bracket && match.id !== seat.matchId && openVisibleBox(state, match)).flatMap((match) =>
     SIDES.filter((side) => match.slots[side] !== "bye" && isNewcomerSpot(state, match.id, side)).map((side) => ({ matchId: match.id, side })));
 }
 
