@@ -20,6 +20,7 @@ Two entry points (`tsup.config.ts`):
 - **`.`** (`src/index.ts`): the engine core.
   - `doubleElimination.engine.ts`: state (`DoubleEliminationState`), `buildDoubleElimination`, `recordDoubleEliminationResult`, `clearDoubleEliminationResult`, `recordDoubleEliminationMove`, drops (`recordDoubleEliminationDrop` / `restoreDoubleEliminationDrop`), `replayDoubleElimination`, standings, match actions, entry arrows.
   - `moveRules.ts`: who may be picked and where they may go (`doubleEliminationMovableSpots`, `doubleEliminationMoveTargets`, `canPickForDoubleEliminationMove`, `canMakeDoubleEliminationMove`, `losersWindow`).
+  - `singleElimination.engine.ts`: single elimination (rules § 10), its own engine: state, results, walkover, undo, swaps, standings, replay. Imports only `seeding.ts` (a test checks); it has no view helpers here (each app draws it).
   - `seeding.ts`, `limits.ts`.
 - **`./view`** (`src/view.ts`): display shapes and pure view helpers, no drawing.
   - `types.ts` (display shapes), `stateView.ts` (`doubleEliminationDisplayView`: state → display view), `display.ts` (round groups, match rows, places), `flowText.ts` (the English wording for the screens), `chartLayout.ts` + `chart.ts` (where every box and connector sits).

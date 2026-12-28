@@ -3,6 +3,7 @@
 
 export * from "./doubleElimination.engine";
 export * from "./moveRules";
+export * from "./singleElimination.engine";
 export * from "./seeding";
 export * from "./limits";
 export * from "./deprecated";

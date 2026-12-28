@@ -14,7 +14,7 @@ The behaviour spec for this engine. Each section was agreed with the user one at
 | 7 | Past moves | n/a | No compatibility work for old tournaments. |
 | 8 | Locked matches | #430 | `doubleEliminationMatchActions`: open / undo / locked (+ `blockedBy`). |
 | 9 | Walkover | 0.3.0 | `recordDoubleEliminationWalkover`; results carry `walkover: true`, matches in the view `walkover`. |
-| 10 | Single elimination | not yet | Agreed 2026-12-28. Its own engine (`singleElimination.engine.ts`); shares only `seeding.ts`. |
+| 10 | Single elimination | 0.5.0 | Its own engine (`singleElimination.engine.ts`); shares only `seeding.ts`. |
 | later | "Not played is a draw" | #431 | The user decided: no Not played button; the one-loss semi can be drawn (`recordDoubleEliminationDrop(..., true)`). End still marks open matches skipped. |
 
 Card numbers are On Roll's tracker (`bymeisam/backgammon-tracker`). File paths below that start with `lib/tournament/` now live in `src/` here.
