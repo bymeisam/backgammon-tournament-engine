@@ -13,6 +13,7 @@ The behaviour spec for this engine. Each section was agreed with the user one at
 | 6 | Byes are a tag | partly | The engine still builds bye boxes internally (status `"bye"`), but moves follow them back (`entryArrow`) so they never rewire the losers chain. Removing bye boxes entirely is not done; check with the user before doing it. |
 | 7 | Past moves | n/a | No compatibility work for old tournaments. |
 | 8 | Locked matches | #430 | `vanillaMatchActions`: open / undo / locked (+ `blockedBy`). |
+| 9 | Walkover | not yet | Agreed 2026-12-28; plan only, no code. |
 | later | "Not played is a draw" | #431 | The user decided: no Not played button; the one-loss semi can be drawn (`recordVanillaDrop(..., true)`). End still marks open matches skipped. |
 
 Card numbers are On Roll's tracker (`bymeisam/backgammon-tracker`). File paths below that start with `lib/tournament/` now live in `src/` here.
@@ -135,6 +136,28 @@ What follows from it (user, 2026-11-24):
 - **Reopen** after a last-result finish: "undo the last result" instead of "change it".
 - Nothing ever clears later results automatically.
 - **Not now, maybe later (user, 2026-11-24):** fixing a score or the lucky-loser match length on a saved result (same winner). With change winner gone, a score typo on a locked match can't be fixed. Not urgent.
+
+## 9. Walkover (user, 2026-12-28)
+
+For a player who leaves early, doesn't turn up, or can't play a match. The director marks it one match at a time; the engine never does it by itself.
+
+```
+walkover(match, goesThrough) = a result like any other, marked as a walkover:
+  the player who goes through follows the winner's path,
+  the other follows the loser's path (drops to losers, or is out after a second loss)
+  no score
+```
+
+What follows from it:
+- **It's a result.** Replay, undo (§ 4), locked matches (§ 8) and moves (§ 3) treat it as a result, nothing new.
+- **It doesn't count as a win.** The bracket is the same as for a real win; the mark is for apps to show it differently and to leave it out of stats such as win counts and the ANZBGF report.
+- **The engine doesn't know a player has gone.** Their later matches look normal until the director marks each one a walkover. The player can still be moved in losers like anyone else.
+- **Two walkovers put a player out**, so they can land in the lucky-loser match. The director fixes that with the existing lucky-loser pick; nothing new.
+- **The final:** if the unbeaten player walks over, a reset is needed and the director marks it a walkover too. No special case.
+- **Both players gone:** the director picks who goes through.
+- **Not the same as Not played:** Not played means nobody goes through and the path stops (End, the drawn semi). A walkover means one player goes through.
+- **Wording:** "Walkover: A goes through".
+- **Saved tournaments replay the same:** a result without the mark is a normal result.
 
 ## Still open
 
