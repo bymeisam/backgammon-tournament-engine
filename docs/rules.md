@@ -14,6 +14,7 @@ The behaviour spec for this engine. Each section was agreed with the user one at
 | 7 | Past moves | n/a | No compatibility work for old tournaments. |
 | 8 | Locked matches | #430 | `doubleEliminationMatchActions`: open / undo / locked (+ `blockedBy`). |
 | 9 | Walkover | 0.3.0 | `recordDoubleEliminationWalkover`; results carry `walkover: true`, matches in the view `walkover`. |
+| 10 | Single elimination | not yet | Agreed 2026-12-28. Its own engine (`singleElimination.engine.ts`); shares only `seeding.ts`. |
 | later | "Not played is a draw" | #431 | The user decided: no Not played button; the one-loss semi can be drawn (`recordDoubleEliminationDrop(..., true)`). End still marks open matches skipped. |
 
 Card numbers are On Roll's tracker (`bymeisam/backgammon-tracker`). File paths below that start with `lib/tournament/` now live in `src/` here.
@@ -158,6 +159,25 @@ What follows from it:
 - **Not the same as Not played:** Not played means nobody goes through and the path stops (End, the drawn semi). A walkover means one player goes through.
 - **Wording:** "Walkover: A goes through".
 - **Saved tournaments replay the same:** a result without the mark is a normal result.
+
+## 10. Single elimination (user, 2026-12-28)
+
+A separate engine: a knockout. Lose once and you're out; the last player left wins. It knows nothing about double elimination, and a tournament is saved and replayed on its own. Only pure helpers are shared (seeding, where byes go). The view is each app's job.
+
+```
+STATE    the players in seed order (seed 1 first) + results, moves in seq order
+BRACKET  size = the next power of two (5 players -> 8, 17 -> 32), standard seed order;
+         the missing seeds are byes, so byes go to the top seeds
+RESULTS  recordResult(state, match, winner) -> state; the loser is out
+```
+
+What follows from it:
+- **Byes are a tag (§ 6).** No bye matches: a player with a bye starts in their round-two seat, marked as having had a bye.
+- **Results, undo and locked matches** work as in double elimination (§ 4, § 8): undo only a match neither of whose players has a result in a later match; nothing is cleared by itself.
+- **Walkover** as in § 9: the player who goes through follows the winner's path, no score, not a win. Both players gone: the director picks who goes through.
+- **Moves** as in winners (§ 3): a player with no result yet can swap with another player with no result yet, both matches unplayed. That's the round-one draw, plus a player sitting in round two by a bye: the director can swap anyone, byes included (user, 2026-12-28). Swaps only; an empty seat waits for a real match's winner, so it's never a target.
+- **Places:** 1st the winner, 2nd the final's loser, joint 3rd the two semi-final losers (no third-place match), joint 5th the quarter-final losers, joint 9th, and so on. A player's place is known as soon as they're out.
+- **Not in it for now:** End / Not played (walkovers cover a player leaving), a third-place match, the lucky loser.
 
 ## Still open
 
