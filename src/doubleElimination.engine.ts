@@ -1,24 +1,25 @@
+import { standardSeedOrder } from "./seeding";
 /** Standalone, seed-ordered double-elimination bracket used by the tournament pages. */
-export type VanillaSlot = number | null | "bye";
-export type VanillaSide = 0 | 1;
-export type VanillaBracket = "winners" | "losers" | "final" | "reset" | "luckyLoser";
+export type DoubleEliminationSlot = number | null | "bye";
+export type DoubleEliminationSide = 0 | 1;
+export type DoubleEliminationBracket = "winners" | "losers" | "final" | "reset" | "luckyLoser";
 
-export interface VanillaMatch {
+export interface DoubleEliminationMatch {
   id: string;
-  bracket: VanillaBracket;
+  bracket: DoubleEliminationBracket;
   round: number;
   position: number;
-  slots: [VanillaSlot, VanillaSlot];
-  winnerSide: VanillaSide | null;
+  slots: [DoubleEliminationSlot, DoubleEliminationSlot];
+  winnerSide: DoubleEliminationSide | null;
   status: "waiting" | "ready" | "luckyReady" | "done" | "bye" | "skipped";
-  winnerTo: { matchId: string; side: VanillaSide } | null;
-  loserTo: { matchId: string; side: VanillaSide } | null;
+  winnerTo: { matchId: string; side: DoubleEliminationSide } | null;
+  loserTo: { matchId: string; side: DoubleEliminationSide } | null;
 }
 
-export interface VanillaResult {
+export interface DoubleEliminationResult {
   matchId: string;
   players: [number, number];
-  winnerSide: VanillaSide;
+  winnerSide: DoubleEliminationSide;
   seq: number;
   matchLength?: number;
   scores?: [number, number];
@@ -33,14 +34,14 @@ export interface VanillaResult {
    */
   walkover?: true;
 }
-export interface VanillaMove { matchAId: string; sideA: VanillaSide; matchBId: string; sideB: VanillaSide; seq: number }
-export interface VanillaSource { matchId: string; side: VanillaSide; sourceMatchId: string; take: "winner" | "loser" }
-export interface VanillaState {
+export interface DoubleEliminationMove { matchAId: string; sideA: DoubleEliminationSide; matchBId: string; sideB: DoubleEliminationSide; seq: number }
+export interface DoubleEliminationSource { matchId: string; side: DoubleEliminationSide; sourceMatchId: string; take: "winner" | "loser" }
+export interface DoubleEliminationState {
   playerCount: number;
   seedOrder: number[];
-  matches: VanillaMatch[];
-  results: VanillaResult[];
-  moves?: VanillaMove[];
+  matches: DoubleEliminationMatch[];
+  results: DoubleEliminationResult[];
+  moves?: DoubleEliminationMove[];
   finalSkipped?: boolean;
   oneLossFinalSkipped?: boolean;
   oneLossSemiSkipped?: boolean;
@@ -60,25 +61,25 @@ export interface VanillaState {
   /** The players out (two losses), in the order they went out. Derived during replay. */
   outOrder?: number[];
   /** Effective incoming routes after applying moves. Derived during replay. */
-  sources: VanillaSource[];
+  sources: DoubleEliminationSource[];
 }
-export interface VanillaStanding { place: number; player: number }
+export interface DoubleEliminationStanding { place: number; player: number }
 
-export function isOneLossFinal(match: VanillaMatch): boolean {
+export function isOneLossFinal(match: DoubleEliminationMatch): boolean {
   return match.bracket === "losers" && match.winnerTo?.matchId === "F" && match.winnerTo.side === 1;
 }
 
 /** The lower-bracket match that feeds the One-loss final. */
-export function isOneLossSemi(state: VanillaState, match: VanillaMatch): boolean {
+export function isOneLossSemi(state: DoubleEliminationState, match: DoubleEliminationMatch): boolean {
   const final = state.matches.find(isOneLossFinal);
   return Boolean(final && match.bracket === "losers" && match.winnerTo?.matchId === final.id);
 }
 
-export function parseVanillaResults(value: unknown): VanillaResult[] {
+export function parseDoubleEliminationResults(value: unknown): DoubleEliminationResult[] {
   if (value === null || value === undefined) return [];
   if (!Array.isArray(value) || value.some((item) => {
     if (!item || typeof item !== "object") return true;
-    const result = item as Partial<VanillaResult>;
+    const result = item as Partial<DoubleEliminationResult>;
     return typeof result.matchId !== "string" || !Array.isArray(result.players) || result.players.length !== 2 ||
       !result.players.every((player) => Number.isInteger(player) && player >= 0) ||
       (result.winnerSide !== 0 && result.winnerSide !== 1) || !Number.isInteger(result.seq) || result.seq! < 1 ||
@@ -87,49 +88,41 @@ export function parseVanillaResults(value: unknown): VanillaResult[] {
       (result.scores !== undefined && (!Array.isArray(result.scores) || result.scores.length !== 2 || !result.scores.every((score) => Number.isInteger(score) && score >= 0))) ||
       ([result.enteredAt, result.enteredBy, result.changedAt, result.changedBy].some((value) => value !== undefined && typeof value !== "string"));
   })) throw new Error("Stored tournament results are invalid.");
-  return value as VanillaResult[];
+  return value as DoubleEliminationResult[];
 }
 
-export function parseVanillaMoves(value: unknown): VanillaMove[] {
+export function parseDoubleEliminationMoves(value: unknown): DoubleEliminationMove[] {
   if (value == null) return [];
   if (!Array.isArray(value) || value.some((item) => !item || typeof item !== "object" ||
-    typeof (item as Partial<VanillaMove>).matchAId !== "string" || typeof (item as Partial<VanillaMove>).matchBId !== "string" ||
-    ((item as Partial<VanillaMove>).sideA !== 0 && (item as Partial<VanillaMove>).sideA !== 1) ||
-    ((item as Partial<VanillaMove>).sideB !== 0 && (item as Partial<VanillaMove>).sideB !== 1) ||
-    !Number.isInteger((item as Partial<VanillaMove>).seq) || (item as Partial<VanillaMove>).seq! < 1)) throw new Error("Stored tournament lab moves are invalid.");
-  return value as VanillaMove[];
+    typeof (item as Partial<DoubleEliminationMove>).matchAId !== "string" || typeof (item as Partial<DoubleEliminationMove>).matchBId !== "string" ||
+    ((item as Partial<DoubleEliminationMove>).sideA !== 0 && (item as Partial<DoubleEliminationMove>).sideA !== 1) ||
+    ((item as Partial<DoubleEliminationMove>).sideB !== 0 && (item as Partial<DoubleEliminationMove>).sideB !== 1) ||
+    !Number.isInteger((item as Partial<DoubleEliminationMove>).seq) || (item as Partial<DoubleEliminationMove>).seq! < 1)) throw new Error("Stored tournament lab moves are invalid.");
+  return value as DoubleEliminationMove[];
 }
 
 const ceilPowerOfTwo = (n: number): number => 2 ** Math.ceil(Math.log2(n));
 const winnerId = (round: number, position: number): string => `W${round}-${position}`;
 const loserId = (round: number, position: number): string => `L${round}-${position}`;
-const emptyMatch = (id: string, bracket: VanillaBracket, round: number, position: number): VanillaMatch => ({
+const emptyMatch = (id: string, bracket: DoubleEliminationBracket, round: number, position: number): DoubleEliminationMatch => ({
   id, bracket, round, position, slots: [null, null], winnerSide: null, status: "waiting", winnerTo: null, loserTo: null,
 });
 
-/** Standard seed placement: recursively split each match's opponents across halves. */
-export function vanillaSeedPositions(size: number): number[] {
-  if (!Number.isInteger(size) || size < 2 || (size & (size - 1)) !== 0) throw new Error("Bracket size must be a power of two >= 2");
-  let order = [1, 2];
-  for (let width = 4; width <= size; width *= 2) order = order.flatMap((seed) => [seed, width + 1 - seed]);
-  return order;
-}
-
-export function buildVanillaDoubleElimination(seedOrder: number[]): VanillaState {
-  return recalculate(vanillaSkeleton(seedOrder));
+export function buildDoubleElimination(seedOrder: number[]): DoubleEliminationState {
+  return recalculate(doubleEliminationSkeleton(seedOrder));
 }
 
 /** Restore accepted, stored results against the current seeded roster. */
-export function replayVanillaResults(seedOrder: number[], results: VanillaResult[]): VanillaState {
-  return recalculate({ ...vanillaSkeleton(seedOrder), results: [...results] });
+export function replayDoubleEliminationResults(seedOrder: number[], results: DoubleEliminationResult[]): DoubleEliminationState {
+  return recalculate({ ...doubleEliminationSkeleton(seedOrder), results: [...results] });
 }
 
-export function replayVanilla(seedOrder: number[], results: VanillaResult[], moves: VanillaMove[], finalSkipped = false, oneLossFinalSkipped = false, oneLossSemiSkipped = false, luckyLoserEnabled = true, luckyLoserSkipped = false, luckyLoserPick: [number, number] | null = null): VanillaState & { moves: VanillaMove[] } {
-  return recalculate({ ...vanillaSkeleton(seedOrder), results: [...results], moves, finalSkipped, oneLossFinalSkipped, oneLossSemiSkipped, luckyLoserEnabled, luckyLoserSkipped, luckyLoserPick } as VanillaState & { moves: VanillaMove[] }) as VanillaState & { moves: VanillaMove[] };
+export function replayDoubleElimination(seedOrder: number[], results: DoubleEliminationResult[], moves: DoubleEliminationMove[], finalSkipped = false, oneLossFinalSkipped = false, oneLossSemiSkipped = false, luckyLoserEnabled = true, luckyLoserSkipped = false, luckyLoserPick: [number, number] | null = null): DoubleEliminationState & { moves: DoubleEliminationMove[] } {
+  return recalculate({ ...doubleEliminationSkeleton(seedOrder), results: [...results], moves, finalSkipped, oneLossFinalSkipped, oneLossSemiSkipped, luckyLoserEnabled, luckyLoserSkipped, luckyLoserPick } as DoubleEliminationState & { moves: DoubleEliminationMove[] }) as DoubleEliminationState & { moves: DoubleEliminationMove[] };
 }
 
 /** Apply a reversible skip to one of the night-ending matches. */
-export function recordVanillaDrop(state: VanillaState & { moves?: VanillaMove[] }, matchId: string, draw = false): VanillaState & { moves?: VanillaMove[] } {
+export function recordDoubleEliminationDrop(state: DoubleEliminationState & { moves?: DoubleEliminationMove[] }, matchId: string, draw = false): DoubleEliminationState & { moves?: DoubleEliminationMove[] } {
   const match = state.matches.find((item) => item.id === matchId);
   if (!match) throw new Error("That match cannot be skipped.");
   if (match.status === "done" || match.status === "bye" || match.status === "skipped") throw new Error("That match is already resolved.");
@@ -142,39 +135,39 @@ export function recordVanillaDrop(state: VanillaState & { moves?: VanillaMove[] 
   else {
     next.skippedMatchIds = [...new Set([...(state.skippedMatchIds ?? []), matchId])];
   }
-  return recalculate(next as VanillaState & { moves?: VanillaMove[] }) as VanillaState & { moves?: VanillaMove[] };
+  return recalculate(next as DoubleEliminationState & { moves?: DoubleEliminationMove[] }) as DoubleEliminationState & { moves?: DoubleEliminationMove[] };
 }
 
 /** Restore one reversible skip. */
-export function restoreVanillaDrop(state: VanillaState & { moves?: VanillaMove[] }, matchId: string): VanillaState & { moves?: VanillaMove[] } {
+export function restoreDoubleEliminationDrop(state: DoubleEliminationState & { moves?: DoubleEliminationMove[] }, matchId: string): DoubleEliminationState & { moves?: DoubleEliminationMove[] } {
   const next = { ...state, finalSkipped: state.finalSkipped, oneLossFinalSkipped: state.oneLossFinalSkipped, oneLossSemiSkipped: state.oneLossSemiSkipped, luckyLoserSkipped: state.luckyLoserSkipped, oneLossSemiDraw: state.oneLossSemiDraw };
   if (matchId === "F") next.finalSkipped = false;
   else if (matchId === "LL") next.luckyLoserSkipped = false;
   else if (matchId === "B" || state.matches.find((m) => m.id === matchId && isOneLossSemi(state, m))) { next.oneLossSemiSkipped = false; next.oneLossSemiDraw = false; }
   else if (state.matches.find((m) => m.id === matchId && isOneLossFinal(m))) next.oneLossFinalSkipped = false;
   else next.skippedMatchIds = (state.skippedMatchIds ?? []).filter((id) => id !== matchId);
-  return recalculate(next as VanillaState & { moves?: VanillaMove[] }) as VanillaState & { moves?: VanillaMove[] };
+  return recalculate(next as DoubleEliminationState & { moves?: DoubleEliminationMove[] }) as DoubleEliminationState & { moves?: DoubleEliminationMove[] };
 }
 
-function vanillaSkeleton(seedOrder: number[]): VanillaState {
+function doubleEliminationSkeleton(seedOrder: number[]): DoubleEliminationState {
   const n = seedOrder.length;
   if (n < 2 || new Set(seedOrder).size !== n || seedOrder.some((p) => !Number.isInteger(p) || p < 0)) throw new Error("Need at least two uniquely indexed players");
   const size = ceilPowerOfTwo(n);
   const rounds = Math.log2(size);
-  const state: VanillaState = { playerCount: n, seedOrder: [...seedOrder], matches: [], results: [], sources: [] };
-  const seedAt = (s: number): VanillaSlot => s <= n ? seedOrder[s - 1] : "bye";
+  const state: DoubleEliminationState = { playerCount: n, seedOrder: [...seedOrder], matches: [], results: [], sources: [] };
+  const seedAt = (s: number): DoubleEliminationSlot => s <= n ? seedOrder[s - 1] : "bye";
 
   for (let r = 1; r <= rounds; r++) {
     const count = size / 2 ** r;
     for (let p = 1; p <= count; p++) {
       const m = emptyMatch(winnerId(r, p), "winners", r, p);
       if (r === 1) {
-        const order = vanillaSeedPositions(size);
+        const order = standardSeedOrder(size);
         m.slots = [seedAt(order[(p - 1) * 2]), seedAt(order[(p - 1) * 2 + 1])];
       }
-      m.winnerTo = r < rounds ? { matchId: winnerId(r + 1, Math.ceil(p / 2)), side: ((p - 1) % 2) as VanillaSide } : { matchId: "F", side: 0 };
+      m.winnerTo = r < rounds ? { matchId: winnerId(r + 1, Math.ceil(p / 2)), side: ((p - 1) % 2) as DoubleEliminationSide } : { matchId: "F", side: 0 };
       if (r === 1 && rounds === 1) m.loserTo = { matchId: "F", side: 1 };
-      else if (r === 1) m.loserTo = { matchId: loserId(1, Math.ceil(p / 2)), side: ((p - 1) % 2) as VanillaSide };
+      else if (r === 1) m.loserTo = { matchId: loserId(1, Math.ceil(p / 2)), side: ((p - 1) % 2) as DoubleEliminationSide };
       else {
         // Pair each drop with the adjacent lower-bracket match, crossing the pair.
         const lbPosition = count === 1 ? 1 : p % 2 === 1 ? p + 1 : p - 1;
@@ -196,7 +189,7 @@ function vanillaSkeleton(seedOrder: number[]): VanillaState {
       const dropCount = size / 2 ** r;
       for (let p = 1; p <= dropCount; p++) {
         const lower = emptyMatch(loserId(dropRound, p), "losers", dropRound, p);
-        lower.winnerTo = dropRound === 2 * (rounds - 1) ? { matchId: "F", side: 1 } : { matchId: loserId(dropRound + 1, Math.ceil(p / 2)), side: ((p - 1) % 2) as VanillaSide };
+        lower.winnerTo = dropRound === 2 * (rounds - 1) ? { matchId: "F", side: 1 } : { matchId: loserId(dropRound + 1, Math.ceil(p / 2)), side: ((p - 1) % 2) as DoubleEliminationSide };
         state.matches.push(lower);
         if (dropRound + 1 <= 2 * (rounds - 1)) {
           const nextCount = size / 2 ** (Math.ceil((dropRound + 1) / 2) + 1);
@@ -212,7 +205,7 @@ function vanillaSkeleton(seedOrder: number[]): VanillaState {
   // Route first-round losers into the first lower round; second-round losers cross to avoid an early rematch.
   for (const m of state.matches.filter((x) => x.bracket === "winners" && x.round === 1 && rounds > 1)) {
     const pos = Math.ceil(m.position / 2);
-    m.loserTo = { matchId: loserId(1, pos), side: ((m.position - 1) % 2) as VanillaSide };
+    m.loserTo = { matchId: loserId(1, pos), side: ((m.position - 1) % 2) as DoubleEliminationSide };
   }
   const final = emptyMatch("F", "final", 1, 1);
   final.winnerTo = { matchId: "R", side: 0 };
@@ -222,15 +215,15 @@ function vanillaSkeleton(seedOrder: number[]): VanillaState {
   return state;
 }
 
-function recalculate(input: VanillaState & { moves?: VanillaMove[] }): VanillaState & { moves?: VanillaMove[] } {
-  const matches: VanillaMatch[] = vanillaSkeleton(input.seedOrder).matches;
+function recalculate(input: DoubleEliminationState & { moves?: DoubleEliminationMove[] }): DoubleEliminationState & { moves?: DoubleEliminationMove[] } {
+  const matches: DoubleEliminationMatch[] = doubleEliminationSkeleton(input.seedOrder).matches;
   const byId = new Map(matches.map((m) => [m.id, m]));
-  const destinations = new Map<string, { matchId: string; side: VanillaSide; take: "winner" | "loser" }>();
+  const destinations = new Map<string, { matchId: string; side: DoubleEliminationSide; take: "winner" | "loser" }>();
   for (const match of matches) {
     if (match.winnerTo) destinations.set(`${match.id}:winner`, { ...match.winnerTo, take: "winner" });
     if (match.loserTo) destinations.set(`${match.id}:loser`, { ...match.loserTo, take: "loser" });
   }
-  const incomingSources = (): VanillaSource[] => [...destinations.entries()].map(([key, target]) => {
+  const incomingSources = (): DoubleEliminationSource[] => [...destinations.entries()].map(([key, target]) => {
     const [sourceMatchId, take] = key.split(":");
     return { matchId: target.matchId, side: target.side, sourceMatchId, take: take as "winner" | "loser" };
   });
@@ -238,7 +231,7 @@ function recalculate(input: VanillaState & { moves?: VanillaMove[] }): VanillaSt
   // the draw itself, so apply them before progress() can resolve any bye. A
   // move applies when neither visible box had a result before it.
   const winnersMoves = (input.moves ?? []).filter((move) => byId.get(move.matchAId)?.bracket === "winners" && byId.get(move.matchBId)?.bracket === "winners").sort((a, b) => a.seq - b.seq);
-  const acceptedWinnersMoves: VanillaMove[] = [];
+  const acceptedWinnersMoves: DoubleEliminationMove[] = [];
   for (const move of winnersMoves) {
     const resultedBefore = (matchId: string): boolean => input.results.some((result) => result.seq < move.seq && result.matchId === matchId);
     const entries = moveEntries(matches, incomingSources(), resultedBefore, move.matchAId, move.sideA, move.matchBId, move.sideB);
@@ -248,12 +241,12 @@ function recalculate(input: VanillaState & { moves?: VanillaMove[] }): VanillaSt
     [drawA.slots[a.side], drawB.slots[b.side]] = [drawB.slots[b.side], drawA.slots[a.side]];
     acceptedWinnersMoves.push(move);
   }
-  const accepted: VanillaResult[] = [];
+  const accepted: DoubleEliminationResult[] = [];
   const luckyLoser = byId.get("LL")!;
   const outOrder: number[] = [];
   const losses = new Map<number, number>();
   const events = [...input.results.map((value) => ({ type: "result" as const, value })), ...(input.moves ?? []).filter((move) => !winnersMoves.includes(move)).map((value) => ({ type: "move" as const, value }))].sort((a, b) => a.value.seq - b.value.seq);
-  const route = (match: VanillaMatch): void => {
+  const route = (match: DoubleEliminationMatch): void => {
     const winner = match.winnerSide;
     if (winner === null) return;
     const winnerPlayer = match.slots[winner];
@@ -275,20 +268,20 @@ function recalculate(input: VanillaState & { moves?: VanillaMove[] }): VanillaSt
           const side = m.slots[0] === "bye" ? 1 : 0;
           const player = m.slots[side];
           if (typeof player === "number") {
-            m.winnerSide = side as VanillaSide; m.status = "bye"; route(m); changed = true;
+            m.winnerSide = side as DoubleEliminationSide; m.status = "bye"; route(m); changed = true;
           }
         } else if (typeof m.slots[0] === "number" && typeof m.slots[1] === "number") m.status = "ready";
       }
     }
   };
   /** The player a drop-down arrow carries now: its winners match's loser, or nobody while it is unplayed. */
-  const carried = (sourceMatchId: string): VanillaSlot => {
+  const carried = (sourceMatchId: string): DoubleEliminationSlot => {
     const source = byId.get(sourceMatchId)!;
     return source.status === "done" && source.winnerSide !== null ? source.slots[1 - source.winnerSide] : null;
   };
   /** Put a player (or nobody) in a seat and pass them on through any losers bye boxes. */
-  const placeAlong = (start: { matchId: string; side: VanillaSide }, player: VanillaSlot): void => {
-    let seat: { matchId: string; side: VanillaSide } | undefined = start;
+  const placeAlong = (start: { matchId: string; side: DoubleEliminationSide }, player: DoubleEliminationSlot): void => {
+    let seat: { matchId: string; side: DoubleEliminationSide } | undefined = start;
     for (let guard = 0; seat && guard <= matches.length; guard++) {
       const box = byId.get(seat.matchId)!;
       box.slots[seat.side] = player;
@@ -302,7 +295,7 @@ function recalculate(input: VanillaState & { moves?: VanillaMove[] }): VanillaSt
       seat = destinations.get(`${box.id}:winner`);
     }
   };
-  const acceptedMoves: VanillaMove[] = [...acceptedWinnersMoves];
+  const acceptedMoves: DoubleEliminationMove[] = [...acceptedWinnersMoves];
   for (const event of events) {
     progress();
     if (event.type === "move") {
@@ -393,9 +386,9 @@ function luckyLoserPair(outOrder: number[], enabled: boolean, pick?: [number, nu
  * Where a newcomer spot's player comes from (#427): a draw slot in winners, or
  * a drop-down arrow (a winners match's loser) in losers. A move swaps these.
  */
-export type EntryArrow = { kind: "draw"; matchId: string; side: VanillaSide } | { kind: "drop"; sourceMatchId: string };
+export type DoubleEliminationEntryArrow = { kind: "draw"; matchId: string; side: DoubleEliminationSide } | { kind: "drop"; sourceMatchId: string };
 
-const hasByeSlot = (match: VanillaMatch): boolean => match.slots.includes("bye");
+const hasByeSlot = (match: DoubleEliminationMatch): boolean => match.slots.includes("bye");
 
 /**
  * The entry arrow of a seat: follow its feeding source back through any bye
@@ -403,14 +396,14 @@ const hasByeSlot = (match: VanillaMatch): boolean => match.slots.includes("bye")
  * to a drop-down arrow. A seat fed by a real match's winner in the same
  * bracket, a seat holding a bye, or a bye's own drop-down has none.
  */
-export function entryArrow(matches: VanillaMatch[], sources: VanillaSource[], matchId: string, side: VanillaSide): EntryArrow | null {
+export function doubleEliminationEntryArrow(matches: DoubleEliminationMatch[], sources: DoubleEliminationSource[], matchId: string, side: DoubleEliminationSide): DoubleEliminationEntryArrow | null {
   const byId = new Map(matches.map((match) => [match.id, match]));
   let match = byId.get(matchId);
   let seatSide = side;
   for (let guard = 0; match && guard <= matches.length; guard++) {
     if (match.slots[seatSide] === "bye") return null;
     if (match.bracket === "winners" && match.round === 1) return { kind: "draw", matchId: match.id, side: seatSide };
-    const here: VanillaMatch = match; const hereSide = seatSide;
+    const here: DoubleEliminationMatch = match; const hereSide = seatSide;
     const source = sources.find((item) => item.matchId === here.id && item.side === hereSide);
     const prior = source && byId.get(source.sourceMatchId);
     if (!source || !prior) return null;
@@ -423,11 +416,11 @@ export function entryArrow(matches: VanillaMatch[], sources: VanillaSource[], ma
 }
 
 /** A newcomer spot is a seat with an entry arrow (#427; a bye is only a tag). */
-export function isNewcomerSpot(state: VanillaState, matchId: string, side: VanillaSide): boolean {
-  return entryArrow(state.matches, state.sources ?? [], matchId, side) !== null;
+export function isDoubleEliminationNewcomerSpot(state: DoubleEliminationState, matchId: string, side: DoubleEliminationSide): boolean {
+  return doubleEliminationEntryArrow(state.matches, state.sources ?? [], matchId, side) !== null;
 }
 
-const sameEntry = (a: EntryArrow, b: EntryArrow): boolean =>
+const sameEntry = (a: DoubleEliminationEntryArrow, b: DoubleEliminationEntryArrow): boolean =>
   a.kind === "draw" && b.kind === "draw" ? a.matchId === b.matchId && a.side === b.side : a.kind === "drop" && b.kind === "drop" && a.sourceMatchId === b.sourceMatchId;
 
 /**
@@ -436,9 +429,9 @@ const sameEntry = (a: EntryArrow, b: EntryArrow): boolean =>
  * chart's Edit draw names a bye-advanced player by their round-one bye seat;
  * this maps it to the round-two seat they hold. Null for a bye seat itself.
  */
-export function visibleSeat(matches: VanillaMatch[], sources: VanillaSource[], matchId: string, side: VanillaSide): { matchId: string; side: VanillaSide } | null {
+export function doubleEliminationVisibleSeat(matches: DoubleEliminationMatch[], sources: DoubleEliminationSource[], matchId: string, side: DoubleEliminationSide): { matchId: string; side: DoubleEliminationSide } | null {
   const byId = new Map(matches.map((match) => [match.id, match]));
-  let seat: { matchId: string; side: VanillaSide } = { matchId, side };
+  let seat: { matchId: string; side: DoubleEliminationSide } = { matchId, side };
   for (let guard = 0; guard <= matches.length; guard++) {
     const box = byId.get(seat.matchId);
     if (!box || box.slots[seat.side] === "bye") return null;
@@ -459,54 +452,54 @@ export function visibleSeat(matches: VanillaMatch[], sources: VanillaSource[], m
  * apply. It skips the holding-a-player check on purpose, so a
  * move survives undoing the result that fed it.
  */
-function moveEntries(matches: VanillaMatch[], sources: VanillaSource[], hasResult: (matchId: string) => boolean, matchAId: string, sideA: VanillaSide, matchBId: string, sideB: VanillaSide): [EntryArrow, EntryArrow] | null {
-  const seatA = visibleSeat(matches, sources, matchAId, sideA);
-  const seatB = visibleSeat(matches, sources, matchBId, sideB);
+function moveEntries(matches: DoubleEliminationMatch[], sources: DoubleEliminationSource[], hasResult: (matchId: string) => boolean, matchAId: string, sideA: DoubleEliminationSide, matchBId: string, sideB: DoubleEliminationSide): [DoubleEliminationEntryArrow, DoubleEliminationEntryArrow] | null {
+  const seatA = doubleEliminationVisibleSeat(matches, sources, matchAId, sideA);
+  const seatB = doubleEliminationVisibleSeat(matches, sources, matchBId, sideB);
   const a = seatA && matches.find((match) => match.id === seatA.matchId);
   const b = seatB && matches.find((match) => match.id === seatB.matchId);
   // Two seats of one box are refused, as before #427: swapping them only flips the box's sides.
   if (!seatA || !seatB || !a || !b || a.id === b.id || a.bracket !== b.bracket || (a.bracket !== "winners" && a.bracket !== "losers")) return null;
   if (hasResult(a.id) || hasResult(b.id)) return null;
-  const entryA = entryArrow(matches, sources, a.id, seatA.side);
-  const entryB = entryArrow(matches, sources, b.id, seatB.side);
+  const entryA = doubleEliminationEntryArrow(matches, sources, a.id, seatA.side);
+  const entryB = doubleEliminationEntryArrow(matches, sources, b.id, seatB.side);
   if (!entryA || !entryB || sameEntry(entryA, entryB)) return null;
   return [entryA, entryB];
 }
 
 /** Whether a move between these two seats applies to this state (the same check replay uses). */
-export function vanillaMoveAllowed(state: VanillaState, matchAId: string, sideA: VanillaSide, matchBId: string, sideB: VanillaSide): boolean {
+export function doubleEliminationMoveAllowed(state: DoubleEliminationState, matchAId: string, sideA: DoubleEliminationSide, matchBId: string, sideB: DoubleEliminationSide): boolean {
   return moveEntries(state.matches, state.sources ?? [], (matchId) => state.results.some((result) => result.matchId === matchId), matchAId, sideA, matchBId, sideB) !== null;
 }
 
-export function recordVanillaMove(state: VanillaState & { moves?: VanillaMove[] }, matchAId: string, sideA: VanillaSide, matchBId: string, sideB: VanillaSide): VanillaState & { moves: VanillaMove[] } {
+export function recordDoubleEliminationMove(state: DoubleEliminationState & { moves?: DoubleEliminationMove[] }, matchAId: string, sideA: DoubleEliminationSide, matchBId: string, sideB: DoubleEliminationSide): DoubleEliminationState & { moves: DoubleEliminationMove[] } {
   const a = state.matches.find((m) => m.id === matchAId); const b = state.matches.find((m) => m.id === matchBId);
-  if (!a || !b || !vanillaMoveAllowed(state, matchAId, sideA, matchBId, sideB)) throw new Error("Those bracket slots cannot be moved.");
+  if (!a || !b || !doubleEliminationMoveAllowed(state, matchAId, sideA, matchBId, sideB)) throw new Error("Those bracket slots cannot be moved.");
   const seq = Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
-  return recalculate({ ...state, moves: [...(state.moves ?? []), { matchAId, sideA, matchBId, sideB, seq }] }) as VanillaState & { moves: VanillaMove[] };
+  return recalculate({ ...state, moves: [...(state.moves ?? []), { matchAId, sideA, matchBId, sideB, seq }] }) as DoubleEliminationState & { moves: DoubleEliminationMove[] };
 }
 
 /** Apply several player swaps in sequence; callers persist this list as one write. */
-export function recordVanillaMoves(state: VanillaState & { moves?: VanillaMove[] }, inputs: Omit<VanillaMove, "seq">[]): VanillaState & { moves: VanillaMove[] } {
+export function recordDoubleEliminationMoves(state: DoubleEliminationState & { moves?: DoubleEliminationMove[] }, inputs: Omit<DoubleEliminationMove, "seq">[]): DoubleEliminationState & { moves: DoubleEliminationMove[] } {
   if (!inputs.length) throw new Error("Choose at least one player swap.");
   let next = state;
-  for (const input of inputs) next = recordVanillaMove(next, input.matchAId, input.sideA, input.matchBId, input.sideB);
-  return next as VanillaState & { moves: VanillaMove[] };
+  for (const input of inputs) next = recordDoubleEliminationMove(next, input.matchAId, input.sideA, input.matchBId, input.sideB);
+  return next as DoubleEliminationState & { moves: DoubleEliminationMove[] };
 }
 
-export function recordVanillaResult(
-  state: VanillaState,
+export function recordDoubleEliminationResult(
+  state: DoubleEliminationState,
   matchId: string,
-  winnerSide: VanillaSide,
+  winnerSide: DoubleEliminationSide,
   scores?: [number, number],
   audit?: { at: string; by: string },
-): VanillaState {
+): DoubleEliminationState {
   const match = state.matches.find((m) => m.id === matchId);
   if (!match || (match.status !== "ready" && match.status !== "done")) throw new Error(`Match ${matchId} is not playable`);
   const previous = state.results.find((result) => result.matchId === matchId);
   const seq = previous?.seq ?? Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
   const players = match.slots as [number, number];
   const changed = Boolean(previous && (previous.winnerSide !== winnerSide || previous.walkover || JSON.stringify(previous.scores ?? null) !== JSON.stringify(scores ?? null)));
-  const result: VanillaResult = {
+  const result: DoubleEliminationResult = {
     ...withoutWalkover(previous),
     matchId,
     players,
@@ -520,20 +513,20 @@ export function recordVanillaResult(
   return recalculate({ ...state, results: [...state.results.filter((item) => item.matchId !== matchId), result] });
 }
 
-export function recordVanillaLuckyLoserResult(
-  state: VanillaState,
-  winnerSide: VanillaSide,
+export function recordDoubleEliminationLuckyLoserResult(
+  state: DoubleEliminationState,
+  winnerSide: DoubleEliminationSide,
   matchLength: number,
   scores?: [number, number],
   audit?: { at: string; by: string },
-): VanillaState {
+): DoubleEliminationState {
   const match = state.matches.find((m) => m.id === "LL");
   if (!match || match.status !== "luckyReady" && match.status !== "done") throw new Error("Lucky loser match is not playable");
   if (!Number.isInteger(matchLength) || matchLength < 1) throw new Error("Lucky loser match length must be a whole number of points");
   const previous = state.results.find((result) => result.matchId === "LL");
   const seq = previous?.seq ?? Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
   const changed = Boolean(previous && (previous.winnerSide !== winnerSide || previous.walkover || previous.matchLength !== matchLength || JSON.stringify(previous.scores ?? null) !== JSON.stringify(scores ?? null)));
-  const result: VanillaResult = {
+  const result: DoubleEliminationResult = {
     ...withoutWalkover(previous),
     matchId: "LL",
     players: match.slots as [number, number],
@@ -549,7 +542,7 @@ export function recordVanillaLuckyLoserResult(
 }
 
 /** A stored result without its walkover mark (a played result replacing a walkover). */
-function withoutWalkover(result: VanillaResult | undefined): Partial<VanillaResult> {
+function withoutWalkover(result: DoubleEliminationResult | undefined): Partial<DoubleEliminationResult> {
   if (!result) return {};
   const { walkover: _walkover, ...rest } = result;
   return rest;
@@ -560,22 +553,22 @@ function withoutWalkover(result: VanillaResult | undefined): Partial<VanillaResu
  * the other follows the loser's path, exactly as for a played result, but with
  * no score and marked `walkover`. Works on any playable match, the
  * lucky-loser match included (no match length needed). Undo it like any
- * result (clearVanillaResult); a played result entered later replaces it.
+ * result (clearDoubleEliminationResult); a played result entered later replaces it.
  */
-export function recordVanillaWalkover(
-  state: VanillaState,
+export function recordDoubleEliminationWalkover(
+  state: DoubleEliminationState,
   matchId: string,
-  goesThrough: VanillaSide,
+  goesThrough: DoubleEliminationSide,
   audit?: { at: string; by: string },
-): VanillaState {
+): DoubleEliminationState {
   const match = state.matches.find((m) => m.id === matchId);
   const playable = match && (match.status === "ready" || match.status === "done" || (match.id === "LL" && match.status === "luckyReady"));
   if (!match || !playable || typeof match.slots[0] !== "number" || typeof match.slots[1] !== "number") throw new Error(`Match ${matchId} is not playable`);
   const previous = state.results.find((result) => result.matchId === matchId);
   const seq = previous?.seq ?? Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
   const changed = Boolean(previous && (previous.winnerSide !== goesThrough || !previous.walkover));
-  const { scores: _scores, matchLength: _matchLength, ...kept } = previous ?? ({} as Partial<VanillaResult>);
-  const result: VanillaResult = {
+  const { scores: _scores, matchLength: _matchLength, ...kept } = previous ?? ({} as Partial<DoubleEliminationResult>);
+  const result: DoubleEliminationResult = {
     ...kept,
     matchId,
     players: match.slots as [number, number],
@@ -588,13 +581,13 @@ export function recordVanillaWalkover(
   return recalculate({ ...state, results: [...state.results.filter((item) => item.matchId !== matchId), result] });
 }
 
-export function clearVanillaResult(state: VanillaState, matchId: string): VanillaState {
+export function clearDoubleEliminationResult(state: DoubleEliminationState, matchId: string): DoubleEliminationState {
   const result = state.results.find((r) => r.matchId === matchId);
   if (!result) return state;
   return recalculate({ ...state, results: state.results.filter((r) => r.matchId !== matchId) });
 }
 
-export type VanillaUndoCheck = { ok: true } | { ok: false; blockedBy: string[] };
+export type DoubleEliminationUndoCheck = { ok: true } | { ok: false; blockedBy: string[] };
 
 /**
  * What can be done to one match (tournament rules § 8, #430), worked out once
@@ -613,7 +606,7 @@ export type MatchAction = { kind: "open" } | { kind: "undo" } | { kind: "locked"
  * not as a consequence of another skip. The labels use it too (#431): these
  * read "Draw", the cascade ones "Not needed".
  */
-export function explicitSkips(state: VanillaState): Set<string> {
+export function doubleEliminationExplicitSkips(state: DoubleEliminationState): Set<string> {
   const ids = new Set(state.skippedMatchIds ?? []);
   if (state.finalSkipped) ids.add("F");
   if (state.luckyLoserSkipped) ids.add("LL");
@@ -637,8 +630,8 @@ export function explicitSkips(state: VanillaState): Set<string> {
  * drops (the store's does, the lab's doesn't); unknown, no winner marked
  * counts as after it, since its players go no further.
  */
-export function vanillaMatchActions(state: VanillaState & { drops?: { matchId: string; seq: number; draw: boolean }[] }): Record<string, MatchAction> {
-  const explicit = explicitSkips(state);
+export function doubleEliminationMatchActions(state: DoubleEliminationState & { drops?: { matchId: string; seq: number; draw: boolean }[] }): Record<string, MatchAction> {
+  const explicit = doubleEliminationExplicitSkips(state);
   const skipped = state.matches.filter((match) => match.status === "skipped");
   const actions: Record<string, MatchAction> = {};
   for (const match of state.matches) {
@@ -675,16 +668,16 @@ export function vanillaMatchActions(state: VanillaState & { drops?: { matchId: s
 
 /**
  * Whether a result (or a draw, or a Not played match) can be undone: the
- * "undo" action of vanillaMatchActions. A match with nothing to undo is
+ * "undo" action of doubleEliminationMatchActions. A match with nothing to undo is
  * { ok: false, blockedBy: [] }.
  */
-export function canUndoVanillaResult(state: VanillaState & { drops?: { matchId: string; seq: number; draw: boolean }[] }, matchId: string): VanillaUndoCheck {
-  const action = vanillaMatchActions(state)[matchId];
+export function canUndoDoubleEliminationResult(state: DoubleEliminationState & { drops?: { matchId: string; seq: number; draw: boolean }[] }, matchId: string): DoubleEliminationUndoCheck {
+  const action = doubleEliminationMatchActions(state)[matchId];
   if (action?.kind === "undo") return { ok: true };
   return { ok: false, blockedBy: action?.kind === "locked" ? action.blockedBy : [] };
 }
 
-export function vanillaStandings(state: VanillaState): VanillaStanding[] {
+export function doubleEliminationStandings(state: DoubleEliminationState): DoubleEliminationStanding[] {
   const losses = new Map<number, number>();
   const eliminated = new Map<number, number>();
   for (const result of state.results) {
@@ -753,7 +746,7 @@ export function vanillaStandings(state: VanillaState): VanillaStanding[] {
   return eliminatedStandings(state, eliminated, []);
 }
 
-function eliminatedStandings(state: VanillaState, eliminated: Map<number, number>, alreadyPlaced: number[], firstPlace?: number): VanillaStanding[] {
+function eliminatedStandings(state: DoubleEliminationState, eliminated: Map<number, number>, alreadyPlaced: number[], firstPlace?: number): DoubleEliminationStanding[] {
   const out = new Set(alreadyPlaced);
   const entries = [...eliminated].filter(([p]) => !out.has(p)).sort((a, b) => firstPlace === undefined ? a[1] - b[1] : b[1] - a[1]);
   const groups: [number, number[]][] = [];
@@ -762,7 +755,7 @@ function eliminatedStandings(state: VanillaState, eliminated: Map<number, number
     if (group) group[1].push(player);
     else groups.push([round, [player]]);
   }
-  const standings: VanillaStanding[] = [];
+  const standings: DoubleEliminationStanding[] = [];
   // In a partial tournament, the first players eliminated are at the bottom
   // of the current field. Count up from there instead of assigning them 3rd.
   let place = firstPlace ?? 0;

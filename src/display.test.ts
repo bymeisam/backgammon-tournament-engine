@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVanillaDoubleElimination, isOneLossFinal, isOneLossSemi, recordVanillaDrop, recordVanillaLuckyLoserResult, recordVanillaResult, type VanillaState } from "./doubleElimination.engine";
+import { buildDoubleElimination, isOneLossFinal, isOneLossSemi, recordDoubleEliminationDrop, recordDoubleEliminationLuckyLoserResult, recordDoubleEliminationResult, type DoubleEliminationState } from "./doubleElimination.engine";
 import {
   duplicateName,
   finishingPlaces,
@@ -17,26 +17,26 @@ import type { TournamentDisplayView } from "./types";
 
 const NAMES = ["Ana", "Ben", "Cy", "Dee", "Eve", "Fay", "Gus", "Hal"];
 
-function viewOf(state: VanillaState): TournamentDisplayView {
+function viewOf(state: DoubleEliminationState): TournamentDisplayView {
   return testDisplayView(state, NAMES);
 }
 
 /** Plays ready engine matches through the champion and lucky-loser result. */
-function playOut(state: VanillaState, pick: (id: string) => 0 | 1 = () => 0): VanillaState {
+function playOut(state: DoubleEliminationState, pick: (id: string) => 0 | 1 = () => 0): DoubleEliminationState {
   let s = state;
   for (let guard = 0; guard < 100; guard++) {
     const ready = s.matches.find((m) => m.status === "ready" || m.status === "luckyReady");
     if (!ready) break;
     const side = pick(ready.id);
     s = ready.id === "LL"
-      ? recordVanillaLuckyLoserResult(s, side, 7, side === 0 ? [7, 3] : [3, 7])
-      : recordVanillaResult(s, ready.id, side, side === 0 ? [7, 3] : [3, 7]);
+      ? recordDoubleEliminationLuckyLoserResult(s, side, 7, side === 0 ? [7, 3] : [3, 7])
+      : recordDoubleEliminationResult(s, ready.id, side, side === 0 ? [7, 3] : [3, 7]);
   }
   return s;
 }
-const build = (n: number, luckyLoser = false): VanillaState => ({ ...buildVanillaDoubleElimination(Array.from({ length: n }, (_, i) => i)), luckyLoserEnabled: luckyLoser });
-const win = (state: VanillaState, id: string, side: 0 | 1 = 0, scores: [number, number] = side === 0 ? [7, 3] : [3, 7]): VanillaState =>
-  id === "LL" ? recordVanillaLuckyLoserResult(state, side, 7, scores) : recordVanillaResult(state, id, side, scores);
+const build = (n: number, luckyLoser = false): DoubleEliminationState => ({ ...buildDoubleElimination(Array.from({ length: n }, (_, i) => i)), luckyLoserEnabled: luckyLoser });
+const win = (state: DoubleEliminationState, id: string, side: 0 | 1 = 0, scores: [number, number] = side === 0 ? [7, 3] : [3, 7]): DoubleEliminationState =>
+  id === "LL" ? recordDoubleEliminationLuckyLoserResult(state, side, 7, scores) : recordDoubleEliminationResult(state, id, side, scores);
 
 describe("display helpers", () => {
   it("formats the played-on day without a time zone shift", () => {
@@ -158,13 +158,13 @@ describe("display helpers", () => {
     for (let guard = 0; guard < 100; guard++) {
       const ready = state.matches.find((match) => match.status === "ready" && match.id !== unbeatenFinal.id && match.id !== "F" && match.id !== "R" && !isOneLossSemi(state, match) && !isOneLossFinal(match));
       if (!ready) break;
-      state = recordVanillaResult(state, ready.id, 0);
+      state = recordDoubleEliminationResult(state, ready.id, 0);
     }
     const currentSemi = state.matches.find((match) => match.id === semi.id)!;
     expect(currentSemi.status).toBe("ready");
     const semiPlayers = currentSemi.slots.filter((player): player is number => typeof player === "number").sort((a, b) => a - b);
     expect(state.matches.find((match) => match.id === unbeatenFinal.id)?.status).toBe("ready");
-    state = recordVanillaDrop(state, semi.id, true);
+    state = recordDoubleEliminationDrop(state, semi.id, true);
     expect(state.oneLossSemiDraw).toBe(true);
     expect(state.matches.find((match) => match.id === "F")?.status).toBe("skipped");
     expect(state.matches.find((match) => match.id === "R")?.status).toBe("skipped");
@@ -181,9 +181,9 @@ describe("display helpers", () => {
       expect(rows).toEqual([{ kind: "note", text: expect.stringMatching(/^Not needed/) }]);
     }
     // A match End closes is its own skip, so it reads as drawn.
-    const ended = viewOf(recordVanillaDrop(state, unbeatenFinal.id));
+    const ended = viewOf(recordDoubleEliminationDrop(state, unbeatenFinal.id));
     expect(matchRows(ended.matches.find((match) => match.id === unbeatenFinal.id)!, ended, slotSources(ended.matches))).toEqual([{ kind: "note", text: expect.stringMatching(/: drawn\.$/) }]);
-    state = recordVanillaResult(state, unbeatenFinal.id, 0);
+    state = recordDoubleEliminationResult(state, unbeatenFinal.id, 0);
     const view = viewOf(state);
     const places = finishingPlaces(view)!;
     const runnerUp = state.matches.find((match) => match.id === unbeatenFinal.id)!.slots[1];
@@ -207,7 +207,7 @@ describe("display helpers", () => {
 });
 
 describe("lucky-loser match display", () => {
-  const buildLucky = (): VanillaState => build(8, true);
+  const buildLucky = (): DoubleEliminationState => build(8, true);
 
   it("shows a placeholder group last until two players are out", () => {
     const view = viewOf(build(8, true));

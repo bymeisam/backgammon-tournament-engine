@@ -11,6 +11,7 @@ Short pointers only. The full story is in On Roll (`~/projects/personal/backgamm
 | 2026-11-24 | #431 | "Not played is a draw". |
 | 2026-12-01 | #458 | Engine carved into its own folder with no outside imports. |
 | 2026-12-01 | #459 | Moved to this repo and published as 0.1.0; On Roll installs it. |
+| 2026-12-28 | — | 0.2.0: no losers column limit for moves (club night 2026-12-14). 0.3.0: walkover (rules § 9). 0.4.0: exports renamed to say their format (`Vanilla…` → `DoubleElimination…`) ahead of a single-elimination engine; old names kept one release. |
 
 ## Decisions that still matter
 

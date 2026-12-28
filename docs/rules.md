@@ -7,14 +7,14 @@ The behaviour spec for this engine. Each section was agreed with the user one at
 | § | Rule | Built in | Notes |
 |---|------|----------|-------|
 | 1 | Shape: state / dumb chart / moves / results | On Roll #426 (chart), #427 | The chart's drawing stays in each app; this package gives it `chartLayout` and the move lists. |
-| 2–3 | Newcomers and the move rule | #427, #428 | `moveRules.ts` (`movableSpots`, `targetsFor`), `entryArrow` / `isNewcomerSpot` in the engine. A move swaps entry arrows only. No losers column limit since 0.2.0. |
-| 4 | Undo only the last result for both players | #429 | `canUndoVanillaResult` (now a wrapper over `vanillaMatchActions`). |
+| 2–3 | Newcomers and the move rule | #427, #428 | `moveRules.ts` (`doubleEliminationMovableSpots`, `doubleEliminationMoveTargets`), `doubleEliminationEntryArrow` / `isDoubleEliminationNewcomerSpot` in the engine. A move swaps entry arrows only. No losers column limit since 0.2.0. |
+| 4 | Undo only the last result for both players | #429 | `canUndoDoubleEliminationResult` (now a wrapper over `doubleEliminationMatchActions`). |
 | 5 | The fork bug | #427 | History. Fork-invariant property test in `doubleElimination.engine.test.ts`. |
-| 6 | Byes are a tag | partly | The engine still builds bye boxes internally (status `"bye"`), but moves follow them back (`entryArrow`) so they never rewire the losers chain. Removing bye boxes entirely is not done; check with the user before doing it. |
+| 6 | Byes are a tag | partly | The engine still builds bye boxes internally (status `"bye"`), but moves follow them back (`doubleEliminationEntryArrow`) so they never rewire the losers chain. Removing bye boxes entirely is not done; check with the user before doing it. |
 | 7 | Past moves | n/a | No compatibility work for old tournaments. |
-| 8 | Locked matches | #430 | `vanillaMatchActions`: open / undo / locked (+ `blockedBy`). |
-| 9 | Walkover | 0.3.0 | `recordVanillaWalkover`; results carry `walkover: true`, matches in the view `walkover`. |
-| later | "Not played is a draw" | #431 | The user decided: no Not played button; the one-loss semi can be drawn (`recordVanillaDrop(..., true)`). End still marks open matches skipped. |
+| 8 | Locked matches | #430 | `doubleEliminationMatchActions`: open / undo / locked (+ `blockedBy`). |
+| 9 | Walkover | 0.3.0 | `recordDoubleEliminationWalkover`; results carry `walkover: true`, matches in the view `walkover`. |
+| later | "Not played is a draw" | #431 | The user decided: no Not played button; the one-loss semi can be drawn (`recordDoubleEliminationDrop(..., true)`). End still marks open matches skipped. |
 
 Card numbers are On Roll's tracker (`bymeisam/backgammon-tracker`). File paths below that start with `lib/tournament/` now live in `src/` here.
 

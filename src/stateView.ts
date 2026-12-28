@@ -1,8 +1,8 @@
 import type { MatchView, PlayerRef, TournamentDisplayView } from "./types";
-import { isOneLossFinal, isOneLossSemi, vanillaMatchActions, vanillaStandings, type VanillaState } from "./doubleElimination.engine";
+import { isOneLossFinal, isOneLossSemi, doubleEliminationMatchActions, doubleEliminationStandings, type DoubleEliminationState } from "./doubleElimination.engine";
 
-/** The tournament settings engineDisplayView can't read from the engine state. */
-export interface EngineDisplayOptions {
+/** The tournament settings doubleEliminationDisplayView can't read from the engine state. */
+export interface DoubleEliminationDisplayOptions {
   /** Default "Tournament lab". */
   name?: string;
   /** YYYY-MM-DD; default today. */
@@ -14,7 +14,7 @@ export interface EngineDisplayOptions {
 }
 
 /** Adapt engine state (a stored tournament's or the browser lab's) for the shared, read-only tournament panels. */
-export function engineDisplayView(state: VanillaState, names: string[], options: EngineDisplayOptions = {}): TournamentDisplayView {
+export function doubleEliminationDisplayView(state: DoubleEliminationState, names: string[], options: DoubleEliminationDisplayOptions = {}): TournamentDisplayView {
   const players = state.seedOrder.map((index, seed) => ({ index, seed: seed + 1, name: names[index] ?? `Player ${index + 1}` }));
   const byIndex = new Map(players.map((player) => [player.index, player]));
   const ref = (index: number): PlayerRef => ({ index, name: byIndex.get(index)?.name ?? `Player ${index + 1}` });
@@ -56,7 +56,7 @@ export function engineDisplayView(state: VanillaState, names: string[], options:
   const finals = state.matches.find((match) => match.bracket === "winners" && match.winnerTo?.matchId === "F")?.id ?? null;
   const oneLossFinal = state.matches.find(isOneLossFinal);
   const oneLossSemi = oneLossFinal && state.matches.find((match) => isOneLossSemi(state, match));
-  const championIndex = vanillaStandings(state).find((standing) => standing.place === 1)?.player ?? null;
+  const championIndex = doubleEliminationStandings(state).find((standing) => standing.place === 1)?.player ?? null;
   const champion = typeof championIndex === "number" ? ref(championIndex) : null;
   const ll = state.matches.find((match) => match.id === "LL");
   const luckyLoserWinnerIndex = results.get("LL") && ll ? ll.slots[results.get("LL")!.winnerSide] : null;
@@ -69,9 +69,9 @@ export function engineDisplayView(state: VanillaState, names: string[], options:
     },
     players, matches, readyMatches: matches.filter((match) => match.status === "ready").map((match) => match.id),
     champion, stageFinals: { winners: finals, losers: oneLossSemi?.id ?? null, bMatch: oneLossFinal?.id ?? null, luckyLoser: state.luckyLoserEnabled !== false ? "LL" : null },
-    standings: vanillaStandings(state).map((row) => ({ ...row, wins: standingCounts.get(row.player)?.wins ?? 0, matchesPlayed: standingCounts.get(row.player)?.matchesPlayed ?? 0 })),
+    standings: doubleEliminationStandings(state).map((row) => ({ ...row, wins: standingCounts.get(row.player)?.wins ?? 0, matchesPlayed: standingCounts.get(row.player)?.matchesPlayed ?? 0 })),
     luckyLoserWinner: typeof luckyLoserWinnerIndex === "number" ? ref(luckyLoserWinnerIndex) : null,
-    matchActions: vanillaMatchActions(state),
+    matchActions: doubleEliminationMatchActions(state),
     vanillaChartState: {
       ...state,
       results: state.results.map(({ matchId, players: resultPlayers, winnerSide, seq, matchLength, scores, walkover }) => ({ matchId, players: resultPlayers, winnerSide, seq, ...(matchLength === undefined ? {} : { matchLength }), ...(scores === undefined ? {} : { scores }), ...(walkover ? { walkover } : {}) })),

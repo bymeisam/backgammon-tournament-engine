@@ -3,7 +3,7 @@
 // On Roll's TournamentView (lib/tournament/view.ts) adds its stored-row fields
 // on top of TournamentDisplayView.
 
-import type { VanillaMatch, VanillaSide, VanillaState, MatchAction } from "./doubleElimination.engine";
+import type { DoubleEliminationMatch, DoubleEliminationSide, DoubleEliminationState, MatchAction } from "./doubleElimination.engine";
 import type { Seeding } from "./limits";
 
 export type TournamentStatus = "setup" | "running" | "finished";
@@ -20,11 +20,11 @@ export type PlayerRef = { index: number; name: string };
 /** A resolved match slot: the player, `"bye"`, or null while not known yet. */
 export type SlotView = PlayerRef | "bye" | null;
 
-export interface MatchView extends Omit<VanillaMatch, "slots" | "status" | "winnerSide"> {
-  slots: VanillaMatch["slots"];
+export interface MatchView extends Omit<DoubleEliminationMatch, "slots" | "status" | "winnerSide"> {
+  slots: DoubleEliminationMatch["slots"];
   status: "waiting" | "ready" | "done" | "bye" | "skipped";
   players: [SlotView, SlotView];
-  winner: VanillaSide | null;
+  winner: DoubleEliminationSide | null;
   draw: boolean;
   scores: [number, number] | null;
   /** A walkover (rules § 9): `winner` went through without a game. No score; not a win in standings or reports. */
@@ -74,7 +74,7 @@ export interface TournamentDisplayView {
   /** The lucky-loser match's winner, once played. */
   luckyLoserWinner: PlayerRef | null;
   /** Engine state for the shared chart (result audit details stay in the page view). */
-  vanillaChartState?: VanillaState;
-  /** What each match allows (§ 8, #430: open / undo / locked), by match id, from the engine's vanillaMatchActions. The sheet, notice and Lab only read it. */
+  vanillaChartState?: DoubleEliminationState;
+  /** What each match allows (§ 8, #430: open / undo / locked), by match id, from the engine's doubleEliminationMatchActions. The sheet, notice and Lab only read it. */
   matchActions: Record<string, MatchAction>;
 }

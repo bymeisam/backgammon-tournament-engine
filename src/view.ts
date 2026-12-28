@@ -8,3 +8,4 @@ export * from "./display";
 export * from "./flowText";
 export * from "./chartLayout";
 export * from "./chart";
+export * from "./deprecatedView";

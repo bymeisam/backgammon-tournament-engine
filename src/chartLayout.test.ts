@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVanillaDoubleElimination, recordVanillaResult, type VanillaState } from "./doubleElimination.engine";
+import { buildDoubleElimination, recordDoubleEliminationResult, type DoubleEliminationState } from "./doubleElimination.engine";
 import {
   CHART_PADDING,
   CHART_SIZES,
@@ -20,21 +20,21 @@ const NAMES = ["Reza", "Kaveh", "Mina", "Ali", "Sara", "Dariush", "Leila", "Baba
 const S = CHART_SIZES.wide;
 const RH = S.rowHeight;
 
-function viewOf(state: VanillaState): TournamentDisplayView {
+function viewOf(state: DoubleEliminationState): TournamentDisplayView {
   return testDisplayView(state, NAMES);
 }
 
-function build(playerCount: number): VanillaState {
-  return { ...buildVanillaDoubleElimination(Array.from({ length: playerCount }, (_, i) => i)), luckyLoserEnabled: false };
+function build(playerCount: number): DoubleEliminationState {
+  return { ...buildDoubleElimination(Array.from({ length: playerCount }, (_, i) => i)), luckyLoserEnabled: false };
 }
 
 /** Plays ready matches (side 0 wins) until nothing remains. */
-function playOut(state: VanillaState, limit = 100): VanillaState {
+function playOut(state: DoubleEliminationState, limit = 100): DoubleEliminationState {
   let s = state;
   for (let i = 0; i < limit; i++) {
     const ready = s.matches.find((match) => match.status === "ready");
     if (!ready) break;
-    s = recordVanillaResult(s, ready.id, 0, [7, 3]);
+    s = recordDoubleEliminationResult(s, ready.id, 0, [7, 3]);
   }
   return s;
 }

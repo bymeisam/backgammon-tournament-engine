@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVanillaDoubleElimination, isOneLossSemi, recordVanillaDrop, recordVanillaLuckyLoserResult, recordVanillaResult, type VanillaState } from "./doubleElimination.engine";
+import { buildDoubleElimination, isOneLossSemi, recordDoubleEliminationDrop, recordDoubleEliminationLuckyLoserResult, recordDoubleEliminationResult, type DoubleEliminationState } from "./doubleElimination.engine";
 import {
   byLossesEmptyText,
   byLossesSections,
@@ -45,18 +45,18 @@ function badgeText(row: FlowRow, section: Parameters<typeof rowBadge>[1]): strin
   return rowBadge(row, section)?.text ?? null;
 }
 
-function viewOf(state: VanillaState, names: string[]): TournamentDisplayView {
+function viewOf(state: DoubleEliminationState, names: string[]): TournamentDisplayView {
   return testDisplayView(state, names, (i) => `P${i + 1}`);
 }
 
-const build = (o: { playerCount: number; luckyLoser?: boolean; grandFinalReset?: boolean }): VanillaState => {
-  const state = buildVanillaDoubleElimination(Array.from({ length: o.playerCount }, (_, i) => i));
+const build = (o: { playerCount: number; luckyLoser?: boolean; grandFinalReset?: boolean }): DoubleEliminationState => {
+  const state = buildDoubleElimination(Array.from({ length: o.playerCount }, (_, i) => i));
   return { ...state, luckyLoserEnabled: o.luckyLoser === true };
 };
-const readyMatches = (state: VanillaState) => state.matches.filter((m) => m.status === "ready" || m.status === "luckyReady");
-const win = (s: VanillaState, id: string, side: 0 | 1 = 0): VanillaState =>
-  id === "LL" ? recordVanillaLuckyLoserResult(s, side, 7, side === 0 ? [7, 3] : [3, 7]) : recordVanillaResult(s, id, side, side === 0 ? [7, 3] : [3, 7]);
-const recordDraw = (s: VanillaState, id: string): VanillaState => recordVanillaDrop(s, id, true);
+const readyMatches = (state: DoubleEliminationState) => state.matches.filter((m) => m.status === "ready" || m.status === "luckyReady");
+const win = (s: DoubleEliminationState, id: string, side: 0 | 1 = 0): DoubleEliminationState =>
+  id === "LL" ? recordDoubleEliminationLuckyLoserResult(s, side, 7, side === 0 ? [7, 3] : [3, 7]) : recordDoubleEliminationResult(s, id, side, side === 0 ? [7, 3] : [3, 7]);
+const recordDraw = (s: DoubleEliminationState, id: string): DoubleEliminationState => recordDoubleEliminationDrop(s, id, true);
 const match = (v: TournamentDisplayView, id: string) => v.matches.find((m) => m.id === id)!;
 const slotText = (s: FlowSlot): string => (s.kind === "player" ? `${s.player.name}${s.bye ? " (bye)" : ""}` : `[${s.text}]`);
 const rowText = (r: FlowRow): string => `${r.slots.map(slotText).join(" vs ")}`;
@@ -370,7 +370,7 @@ describe("the running page's tabs and rows", () => {
 
   it("writes result lines and the notices without match ids", () => {
     let s = win(build({ playerCount: 12 }), "W1-2", 1);
-    s = recordVanillaResult(s, "W1-4", 0);
+    s = recordDoubleEliminationResult(s, "W1-4", 0);
     const v = viewOf(s, TWELVE);
     const w14 = match(v, "W1-4");
     const [a, b] = w14.players as [{ name: string }, { name: string }];

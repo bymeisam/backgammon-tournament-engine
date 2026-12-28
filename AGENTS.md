@@ -18,11 +18,13 @@ Any change here must keep both working. Before a release, check On Roll still pa
 Two entry points (`tsup.config.ts`):
 
 - **`.`** (`src/index.ts`): the engine core.
-  - `doubleElimination.engine.ts`: state (`VanillaState`), `buildVanillaDoubleElimination`, `recordVanillaResult`, `clearVanillaResult`, `recordVanillaMove`, drops (`recordVanillaDrop` / `restoreVanillaDrop`), `replayVanilla`, standings, match actions, entry arrows.
-  - `moveRules.ts`: who may be picked and where they may go (`movableSpots`, `targetsFor`, `canPickForMove`, `canMoveTo`, `losersWindow`).
+  - `doubleElimination.engine.ts`: state (`DoubleEliminationState`), `buildDoubleElimination`, `recordDoubleEliminationResult`, `clearDoubleEliminationResult`, `recordDoubleEliminationMove`, drops (`recordDoubleEliminationDrop` / `restoreDoubleEliminationDrop`), `replayDoubleElimination`, standings, match actions, entry arrows.
+  - `moveRules.ts`: who may be picked and where they may go (`doubleEliminationMovableSpots`, `doubleEliminationMoveTargets`, `canPickForDoubleEliminationMove`, `canMakeDoubleEliminationMove`, `losersWindow`).
   - `seeding.ts`, `limits.ts`.
 - **`./view`** (`src/view.ts`): display shapes and pure view helpers, no drawing.
-  - `types.ts` (display shapes), `stateView.ts` (`engineDisplayView`: state → display view), `display.ts` (round groups, match rows, places), `flowText.ts` (the English wording for the screens), `chartLayout.ts` + `chart.ts` (where every box and connector sits).
+  - `types.ts` (display shapes), `stateView.ts` (`doubleEliminationDisplayView`: state → display view), `display.ts` (round groups, match rows, places), `flowText.ts` (the English wording for the screens), `chartLayout.ts` + `chart.ts` (where every box and connector sits).
+- `deprecated.ts` / `deprecatedView.ts`: the names from before 0.4.0 (`recordVanillaResult`, `VanillaState`, `engineDisplayView`, …), each an alias of its new name. Kept for one release so apps can bump, then rename; remove them in a later minor once On Roll and the club app use the new names.
+- **Naming:** every export specific to one format says so (`buildDoubleElimination`, `doubleEliminationMoveTargets`); a new format (single elimination, later maybe Swiss or round robin) gets its own prefix. Shared helpers (`seeding.ts`, `MatchAction`, `MoveSlot`) don't.
 - `testView.ts` is a test fixture, not exported.
 
 Some comments still name On Roll paths (`app/tournaments/...`, `lib/tournament/...`). They describe where the code came from or which screen uses it; update them when you touch that code.
@@ -30,7 +32,7 @@ Some comments still name On Roll paths (`app/tournaments/...`, `lib/tournament/.
 ## Hard rules
 
 - **Pure and framework-free.** No runtime dependencies, no React, no DB, no network, no `Date.now()` / randomness inside engine logic unless passed in (`shuffle` takes its input). State is plain JSON so callers can store it anywhere.
-- **Results are replayed, not mutated in place.** The state keeps results, moves and drops in sequence order; `replayVanilla` rebuilds everything from them. Keep that true: any new action must be stored as an entry that replays.
+- **Results are replayed, not mutated in place.** The state keeps results, moves and drops in sequence order; `replayDoubleElimination` rebuilds everything from them. Keep that true: any new action must be stored as an entry that replays.
 - **The agreed rules are in `docs/rules.md`.** They were settled with the user one section at a time. Don't change a rule because it's easier to code; raise it with the user first.
 - **Every behaviour change gets a test** (vitest, next to the file). `npm test` and `npm run typecheck` must pass before any commit.
 - **The public API is what `src/index.ts` and `src/view.ts` export.** Changing or removing an export is a breaking change: during 0.x that means a minor bump (0.1.x → 0.2.0) and a note in the release commit; adding is a patch or minor.

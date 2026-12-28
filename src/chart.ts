@@ -1,13 +1,13 @@
 import { chartLayout, CHART_SIZES, type ChartBoxSpec, type ChartLayout, type ChartSizes } from "./chartLayout";
 import { LUCKY_LOSER_NAME } from "./display";
-import type { VanillaMatch, VanillaState } from "./doubleElimination.engine";
+import type { DoubleEliminationMatch, DoubleEliminationState } from "./doubleElimination.engine";
 
 type MatchSource = { matchId: string; take: "winner" | "loser" };
 type Incoming = Map<string, [MatchSource | null, MatchSource | null]>;
 
 export interface TournamentChartBox {
   id: string;
-  match: VanillaMatch;
+  match: DoubleEliminationMatch;
   number: number;
   labels: [string, string];
   names: [string | null, string | null];
@@ -23,7 +23,7 @@ export interface TournamentChartSection {
   boxes: TournamentChartBox[];
 }
 
-function matchOrder(state: VanillaState): VanillaMatch[] {
+function matchOrder(state: DoubleEliminationState): DoubleEliminationMatch[] {
   return [
     ...state.matches.filter((m) => m.bracket === "winners").sort((a, b) => a.round - b.round || a.position - b.position),
     ...state.matches.filter((m) => m.bracket === "losers").sort((a, b) => a.round - b.round || a.position - b.position),
@@ -31,7 +31,7 @@ function matchOrder(state: VanillaState): VanillaMatch[] {
   ];
 }
 
-function sources(state: VanillaState): Incoming {
+function sources(state: DoubleEliminationState): Incoming {
   const result: Incoming = new Map();
   for (const source of state.sources ?? []) {
     const slots = result.get(source.matchId) ?? [null, null];
@@ -41,11 +41,11 @@ function sources(state: VanillaState): Incoming {
   return result;
 }
 
-function isHiddenLoserBye(match: VanillaMatch): boolean {
+function isHiddenLoserBye(match: DoubleEliminationMatch): boolean {
   return match.bracket === "losers" && match.slots.includes("bye");
 }
 
-function visibleSource(state: VanillaState, incoming: Incoming, matchId: string, side: 0 | 1): MatchSource | null {
+function visibleSource(state: DoubleEliminationState, incoming: Incoming, matchId: string, side: 0 | 1): MatchSource | null {
   let source = incoming.get(matchId)?.[side] ?? null;
   for (let guard = 0; source && guard <= state.matches.length; guard++) {
     const prior = state.matches.find((match) => match.id === source!.matchId);
@@ -56,7 +56,7 @@ function visibleSource(state: VanillaState, incoming: Incoming, matchId: string,
   return null;
 }
 
-function labelFor(state: VanillaState, playerNames: string[], match: VanillaMatch, side: 0 | 1, numbers: Map<string, number>, incoming: ReturnType<typeof sources>): string {
+function labelFor(state: DoubleEliminationState, playerNames: string[], match: DoubleEliminationMatch, side: 0 | 1, numbers: Map<string, number>, incoming: ReturnType<typeof sources>): string {
   const slot = match.slots[side];
   if (typeof slot === "number") return playerNames[slot];
   if (slot === "bye") return "bye";
@@ -86,7 +86,7 @@ function labelFor(state: VanillaState, playerNames: string[], match: VanillaMatc
   return "to be decided";
 }
 
-function section(state: VanillaState, playerNames: string[], title: string, brackets: VanillaMatch["bracket"][], sizes: ChartSizes, showOpeningByes = false): TournamentChartSection {
+function section(state: DoubleEliminationState, playerNames: string[], title: string, brackets: DoubleEliminationMatch["bracket"][], sizes: ChartSizes, showOpeningByes = false): TournamentChartSection {
   const final = state.matches.find((match) => match.id === "F");
   const resetNotNeeded = final?.status === "done" && final.winnerSide === 0;
   const ordered = matchOrder(state).filter((m) => brackets.includes(m.bracket) && !(resetNotNeeded && m.id === "R"));
@@ -146,7 +146,7 @@ function section(state: VanillaState, playerNames: string[], title: string, brac
   return { title, layout, boxes };
 }
 
-export function tournamentChart(state: VanillaState, playerNames: string[], sizes: ChartSizes = CHART_SIZES.phone, showOpeningByes = false): TournamentChartSection[] {
+export function tournamentChart(state: DoubleEliminationState, playerNames: string[], sizes: ChartSizes = CHART_SIZES.phone, showOpeningByes = false): TournamentChartSection[] {
   const winners = section(state, playerNames, "No losses yet, then the final", ["winners", "final", "reset"], sizes, showOpeningByes);
   const losers = section(state, playerNames, "One loss", ["losers"], sizes);
   const engineMatch = state.matches.find((candidate) => candidate.id === "LL")!;

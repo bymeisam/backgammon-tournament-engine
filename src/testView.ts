@@ -4,17 +4,17 @@
 // toDisplayView(buildTournamentView(...)) for the same state, so the helpers'
 // tests keep testing the view the app really renders.
 
-import type { VanillaState } from "./doubleElimination.engine";
-import { engineDisplayView } from "./stateView";
+import type { DoubleEliminationState } from "./doubleElimination.engine";
+import { doubleEliminationDisplayView } from "./stateView";
 import type { TournamentDisplayView } from "./types";
 
 /** Settings of the stored tournament row the tests stand for. */
 export const TEST_TOURNAMENT = { name: "Monday club", playedOn: "2026-10-19", matchLength: 7, losersMatchLength: null } as const;
 
 /** `names` by player index; a missing name becomes `fallback(index)`. */
-export function testDisplayView(state: VanillaState, names: string[], fallback: (index: number) => string = (i) => `Player ${i + 1}`): TournamentDisplayView {
+export function testDisplayView(state: DoubleEliminationState, names: string[], fallback: (index: number) => string = (i) => `Player ${i + 1}`): TournamentDisplayView {
   const allNames = Array.from({ length: state.playerCount }, (_, i) => names[i] ?? fallback(i));
-  const view = engineDisplayView(state, allNames, TEST_TOURNAMENT);
+  const view = doubleEliminationDisplayView(state, allNames, TEST_TOURNAMENT);
   return {
     ...view,
     tournament: { ...view.tournament, status: "running", luckyLoserMatchLength: null },

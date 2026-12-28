@@ -3,18 +3,18 @@
 // consequence line, the finishing places and the "6 of 14 played" count.
 // Pure (no DB, no React), so client components import it and it's unit-tested.
 
-import { explicitSkips } from "./doubleElimination.engine";
+import { doubleEliminationExplicitSkips } from "./doubleElimination.engine";
 import type { MatchView, PlayerRef, TournamentDisplayView } from "./types";
 
 /**
  * A skipped match skipped by its own action (a drawn semi, or End closing it),
  * which shows as a draw; one skipped only because another was shows as "Not
- * needed" (#431). The engine's explicitSkips decides; a view without engine
+ * needed" (#431). The engine's doubleEliminationExplicitSkips decides; a view without engine
  * state counts every skip as its own.
  */
 export function isOwnSkip(view: Pick<TournamentDisplayView, "vanillaChartState">, matchId: string): boolean {
   const state = view.vanillaChartState;
-  return !state || explicitSkips(state).has(matchId);
+  return !state || doubleEliminationExplicitSkips(state).has(matchId);
 }
 
 /** Which part of the bracket a match is shown in, and its round group. */
