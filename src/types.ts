@@ -27,6 +27,8 @@ export interface MatchView extends Omit<VanillaMatch, "slots" | "status" | "winn
   winner: VanillaSide | null;
   draw: boolean;
   scores: [number, number] | null;
+  /** A walkover (rules § 9): `winner` went through without a game. No score; not a win in standings or reports. */
+  walkover?: boolean;
   seq: number | null;
   length?: number | null;
   enteredBy?: string | null;
@@ -67,6 +69,7 @@ export interface TournamentDisplayView {
   readyMatches: string[];
   champion: PlayerRef | null;
   stageFinals: { winners: string | null; losers: string | null; bMatch: string | null; luckyLoser: string | null };
+  /** wins and matchesPlayed leave out walkovers (rules § 9). */
   standings: { place: number; player: number; wins: number; matchesPlayed: number }[];
   /** The lucky-loser match's winner, once played. */
   luckyLoserWinner: PlayerRef | null;

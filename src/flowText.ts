@@ -425,7 +425,7 @@ export function outRows(view: TournamentDisplayView): OutRow[] {
       const w = match.players[match.winner];
       const lostSide = (1 - match.winner) as 0 | 1;
       const score = match.scores ? ` ${match.scores[lostSide]}–${match.scores[match.winner]}` : "";
-      text = `${player.name} lost to ${isPlayer(w) ? w.name : "?"}${score}`;
+      text = match.walkover ? `${player.name} is out (walkover)` : `${player.name} lost to ${isPlayer(w) ? w.name : "?"}${score}`;
     }
     const place = placeByPlayer.get(player.index);
     const placeLabel = place === undefined ? null : `${view.standings.filter((standing) => standing.place === place).length > 1 ? "Joint " : ""}${ordinalPlace(place)}`;
@@ -466,7 +466,7 @@ export function byLossesSections(view: TournamentDisplayView): { noLosses: FlowR
 
 export interface ResultRow {
   match: MatchView;
-  /** "Ali beat Sara 7–4", "Ali beat Sara", or "Ali and Sara drew". */
+  /** "Ali beat Sara 7–4", "Ali beat Sara", "Ali and Sara drew", or "Walkover: Ali goes through". */
   text: string;
   /** Rule 1 only: the special match name, or null. */
   badge: TournamentTag | null;
@@ -505,10 +505,13 @@ export function playedMatchSuffix(m: MatchView, side: 0 | 1, lengths: MatchLengt
   return length === null ? "" : `${length}-pt`;
 }
 
-/** A played match as one line: "Ali beat Sara 7–4", with bracket length if no score was recorded. */
+const WALKOVER_PREFIX = "Walkover: ";
+
+/** A played match as one line: "Ali beat Sara 7–4", with bracket length if no score was recorded; a walkover is "Walkover: Ali goes through". */
 export function resultText(m: MatchView, view: TournamentDisplayView): string {
   const name = (p: SlotView): string => (isPlayer(p) ? p.name : "?");
   if (m.winner === null) return `${name(m.players[0])} and ${name(m.players[1])} drew`;
+  if (m.walkover) return `${WALKOVER_PREFIX}${name(m.players[m.winner])} goes through`;
   const l = (1 - m.winner) as 0 | 1;
   const suffix = playedMatchSuffix(m, m.winner, view.tournament);
   const score = suffix ? ` ${suffix}` : "";
@@ -540,6 +543,11 @@ export function buildTournamentReport(view: TournamentDisplayView): PlayerReport
       const report = byPlayer.get(player.index);
       if (!report) continue;
       const won = side === winnerSide;
+      if (match.walkover) {
+        // Rules § 9: listed, but not a win or a loss in the counts.
+        report.lines.push({ match, text: won ? `went through against ${opponent.name} (walkover)` : `gave a walkover to ${opponent.name}` });
+        continue;
+      }
       const suffix = playedMatchSuffix(match, side, view.tournament);
       report[won ? "wins" : "losses"]++;
       report.lines.push({ match, text: `${won ? "beat" : "lost to"} ${opponent.name}${suffix ? ` ${suffix}` : ""}` });
@@ -571,9 +579,11 @@ export function actionRefusal(view: TournamentDisplayView, matchId: string, kind
   return action.kind === "open" ? "Nothing to undo on this match." : undoBlockedText(view, []);
 }
 
-/** The notice after a save or an undo: "Saved: Ali beat Sara 7–4." / "Undone: Ali beat Sara." */
+/** The notice after a save or an undo: "Saved: Ali beat Sara 7–4." / "Undone: Ali beat Sara." / "Saved walkover: Ali goes through." */
 export function resultNotice(kind: "saved" | "undone", text: string): string {
-  return `${kind === "saved" ? "Saved" : "Undone"}: ${text}.`;
+  const verb = kind === "saved" ? "Saved" : "Undone";
+  if (text.startsWith(WALKOVER_PREFIX)) return `${verb} walkover: ${text.slice(WALKOVER_PREFIX.length)}.`;
+  return `${verb}: ${text}.`;
 }
 
 /**

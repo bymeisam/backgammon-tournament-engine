@@ -26,6 +26,12 @@ export interface VanillaResult {
   enteredBy?: string;
   changedAt?: string;
   changedBy?: string;
+  /**
+   * A walkover (rules § 9): the other player didn't play, so `winnerSide`
+   * goes through without a game. The bracket treats it as a result; it has no
+   * score and doesn't count as a win. Missing on a played result.
+   */
+  walkover?: true;
 }
 export interface VanillaMove { matchAId: string; sideA: VanillaSide; matchBId: string; sideB: VanillaSide; seq: number }
 export interface VanillaSource { matchId: string; side: VanillaSide; sourceMatchId: string; take: "winner" | "loser" }
@@ -77,6 +83,7 @@ export function parseVanillaResults(value: unknown): VanillaResult[] {
       !result.players.every((player) => Number.isInteger(player) && player >= 0) ||
       (result.winnerSide !== 0 && result.winnerSide !== 1) || !Number.isInteger(result.seq) || result.seq! < 1 ||
       (result.matchLength !== undefined && (!Number.isInteger(result.matchLength) || result.matchLength < 1)) ||
+      (result.walkover !== undefined && result.walkover !== true) ||
       (result.scores !== undefined && (!Array.isArray(result.scores) || result.scores.length !== 2 || !result.scores.every((score) => Number.isInteger(score) && score >= 0))) ||
       ([result.enteredAt, result.enteredBy, result.changedAt, result.changedBy].some((value) => value !== undefined && typeof value !== "string"));
   })) throw new Error("Stored tournament results are invalid.");
@@ -316,7 +323,7 @@ function recalculate(input: VanillaState & { moves?: VanillaMove[] }): VanillaSt
     const result = event.value;
     if (result.matchId === "LL") {
       const pair = luckyLoserPair(outOrder, input.luckyLoserEnabled !== false, input.luckyLoserPick);
-      if (!pair || luckyLoser.status !== "luckyReady" && luckyLoser.status !== "done" || pair[0] !== result.players[0] || pair[1] !== result.players[1] || !Number.isInteger(result.matchLength) || (result.matchLength ?? 0) < 1) continue;
+      if (!pair || luckyLoser.status !== "luckyReady" && luckyLoser.status !== "done" || pair[0] !== result.players[0] || pair[1] !== result.players[1] || !result.walkover && (!Number.isInteger(result.matchLength) || (result.matchLength ?? 0) < 1)) continue;
       luckyLoser.winnerSide = result.winnerSide; luckyLoser.status = "done"; accepted.push(result); continue;
     }
     const m = byId.get(result.matchId);
@@ -498,9 +505,9 @@ export function recordVanillaResult(
   const previous = state.results.find((result) => result.matchId === matchId);
   const seq = previous?.seq ?? Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
   const players = match.slots as [number, number];
-  const changed = Boolean(previous && (previous.winnerSide !== winnerSide || JSON.stringify(previous.scores ?? null) !== JSON.stringify(scores ?? null)));
+  const changed = Boolean(previous && (previous.winnerSide !== winnerSide || previous.walkover || JSON.stringify(previous.scores ?? null) !== JSON.stringify(scores ?? null)));
   const result: VanillaResult = {
-    ...previous,
+    ...withoutWalkover(previous),
     matchId,
     players,
     winnerSide,
@@ -525,9 +532,9 @@ export function recordVanillaLuckyLoserResult(
   if (!Number.isInteger(matchLength) || matchLength < 1) throw new Error("Lucky loser match length must be a whole number of points");
   const previous = state.results.find((result) => result.matchId === "LL");
   const seq = previous?.seq ?? Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
-  const changed = Boolean(previous && (previous.winnerSide !== winnerSide || previous.matchLength !== matchLength || JSON.stringify(previous.scores ?? null) !== JSON.stringify(scores ?? null)));
+  const changed = Boolean(previous && (previous.winnerSide !== winnerSide || previous.walkover || previous.matchLength !== matchLength || JSON.stringify(previous.scores ?? null) !== JSON.stringify(scores ?? null)));
   const result: VanillaResult = {
-    ...previous,
+    ...withoutWalkover(previous),
     matchId: "LL",
     players: match.slots as [number, number],
     winnerSide,
@@ -539,6 +546,46 @@ export function recordVanillaLuckyLoserResult(
     ...(audit && changed ? { changedAt: audit.at, changedBy: audit.by } : {}),
   };
   return recalculate({ ...state, results: [...state.results.filter((item) => item.matchId !== "LL"), result] });
+}
+
+/** A stored result without its walkover mark (a played result replacing a walkover). */
+function withoutWalkover(result: VanillaResult | undefined): Partial<VanillaResult> {
+  if (!result) return {};
+  const { walkover: _walkover, ...rest } = result;
+  return rest;
+}
+
+/**
+ * Record a walkover (rules § 9): the player in `goesThrough` goes through and
+ * the other follows the loser's path, exactly as for a played result, but with
+ * no score and marked `walkover`. Works on any playable match, the
+ * lucky-loser match included (no match length needed). Undo it like any
+ * result (clearVanillaResult); a played result entered later replaces it.
+ */
+export function recordVanillaWalkover(
+  state: VanillaState,
+  matchId: string,
+  goesThrough: VanillaSide,
+  audit?: { at: string; by: string },
+): VanillaState {
+  const match = state.matches.find((m) => m.id === matchId);
+  const playable = match && (match.status === "ready" || match.status === "done" || (match.id === "LL" && match.status === "luckyReady"));
+  if (!match || !playable || typeof match.slots[0] !== "number" || typeof match.slots[1] !== "number") throw new Error(`Match ${matchId} is not playable`);
+  const previous = state.results.find((result) => result.matchId === matchId);
+  const seq = previous?.seq ?? Math.max(0, ...state.results.map((x) => x.seq), ...(state.moves ?? []).map((x) => x.seq)) + 1;
+  const changed = Boolean(previous && (previous.winnerSide !== goesThrough || !previous.walkover));
+  const { scores: _scores, matchLength: _matchLength, ...kept } = previous ?? ({} as Partial<VanillaResult>);
+  const result: VanillaResult = {
+    ...kept,
+    matchId,
+    players: match.slots as [number, number],
+    winnerSide: goesThrough,
+    seq,
+    walkover: true,
+    ...(audit && !previous ? { enteredAt: audit.at, enteredBy: audit.by } : {}),
+    ...(audit && changed ? { changedAt: audit.at, changedBy: audit.by } : {}),
+  };
+  return recalculate({ ...state, results: [...state.results.filter((item) => item.matchId !== matchId), result] });
 }
 
 export function clearVanillaResult(state: VanillaState, matchId: string): VanillaState {

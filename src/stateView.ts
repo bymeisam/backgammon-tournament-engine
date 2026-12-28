@@ -31,6 +31,7 @@ export function engineDisplayView(state: VanillaState, names: string[], options:
       winner: result?.winnerSide ?? null,
       draw: Boolean(state.oneLossSemiDraw && isOneLossSemi(state, match)),
       scores: result?.scores ?? null,
+      walkover: Boolean(result?.walkover),
       enteredBy: result?.enteredBy ?? null,
       enteredAt: result?.enteredAt ?? null,
       changedBy: result?.changedBy ?? null,
@@ -44,7 +45,7 @@ export function engineDisplayView(state: VanillaState, names: string[], options:
   });
   const standingCounts = new Map<number, { wins: number; matchesPlayed: number }>();
   for (const match of matches) {
-    if (match.status !== "done" || match.bracket === "luckyLoser") continue;
+    if (match.status !== "done" || match.bracket === "luckyLoser" || match.walkover) continue;
     for (const player of match.players) if (player && player !== "bye") {
       const count = standingCounts.get(player.index) ?? { wins: 0, matchesPlayed: 0 };
       count.matchesPlayed++;
@@ -73,7 +74,7 @@ export function engineDisplayView(state: VanillaState, names: string[], options:
     matchActions: vanillaMatchActions(state),
     vanillaChartState: {
       ...state,
-      results: state.results.map(({ matchId, players: resultPlayers, winnerSide, seq, matchLength, scores }) => ({ matchId, players: resultPlayers, winnerSide, seq, ...(matchLength === undefined ? {} : { matchLength }), ...(scores === undefined ? {} : { scores }) })),
+      results: state.results.map(({ matchId, players: resultPlayers, winnerSide, seq, matchLength, scores, walkover }) => ({ matchId, players: resultPlayers, winnerSide, seq, ...(matchLength === undefined ? {} : { matchLength }), ...(scores === undefined ? {} : { scores }), ...(walkover ? { walkover } : {}) })),
     },
   };
 }
